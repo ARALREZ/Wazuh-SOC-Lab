@@ -1,3 +1,0 @@
-Chain INPUT (policy ACCEPT)
- pkts bytes target     prot opt in     out     source               destination         
-   14  1340 DROP       0    --  *      *       192.168.122.121      0.0.0.0/0
