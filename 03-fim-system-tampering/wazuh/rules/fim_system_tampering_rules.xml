@@ -3,6 +3,7 @@
     <!-- 100030: General FIM Event -->
     <rule id="100030" level="5">
         <if_sid>550,553,554</if_sid>
+        <field name="file" type="pcre2">^(?!/opt/wazuh-malware-lab/incoming/[^/]+$).+</field>
         <description>General FIM event detected - $(file)</description>
         <group>fim_project03,fim_general,</group>
     </rule>

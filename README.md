@@ -1,65 +1,155 @@
-# 🛡️ Wazuh SOC & XDR Engineering Lab
+# Wazuh SOC & XDR Engineering Lab
 
-A hands-on Security Operations Center (SOC) and Extended Detection and Response (XDR) environment built to simulate real-world cyber attacks, engineer custom detection rules, implement automated threat containment (SOAR), and document Incident Response (IR) playbooks aligned with the MITRE ATT&CK framework.
+A practical, multi-domain security operations lab built around Wazuh. The repository documents infrastructure deployment, detection engineering, threat hunting, endpoint monitoring, cloud security, incident response, and controlled automated containment.
 
----
+The lab is designed to demonstrate verified engineering work rather than a collection of untested rules. A project is not marked `COMPLETE` merely because its configuration or scripts exist.
 
-## 📐 Lab Topology & Environment Setup
+## Project status
 
-- **SIEM / XDR Manager:** Wazuh Manager 4.x (Ubuntu Server | `192.168.122.X`)
-- **Endpoint / Victim:** Ubuntu Linux Desktop + Wazuh Agent + `auditd` (Ubuntu Laptop | `192.168.122.Y`)
-- **Attacker Host:** Kali Linux (`192.168.122.Z`)
+Status snapshot: 2026-12-03. Status labels describe the repository evidence currently available; they are not a claim that every test can be reproduced on a fresh machine without following the runbooks.
 
----
+| ID | Project | Domain | Current status |
+|---:|---|---|---|
+| 00 | [Wazuh Installation and Agent Deployment](00-wazuh-installation-and-agent-deployment/README.md) | SOC infrastructure, manager/agent deployment, version control and baseline telemetry | Baseline validated; historical FIM evidence is explicitly qualified |
+| 01 | [SSH Brute Force Detection](01-ssh-brute-force/README.md) | SSH authentication, brute force, password spraying and IP response | Live scenarios recorded; fast/slow regression closeout and documentation reconciliation remain |
+| 02 | [Web Attack Detection](02-web-attack-detection/README.md) | HTTP attack-pattern detection, correlation and endpoint firewall response | Lab validation recorded; final evidence/documentation reconciliation remains |
+| 03 | [FIM and System Tampering](03-fim-system-tampering/README.md) | File integrity, Who-data, persistence detection and controlled quarantine | Quarantine regression recorded as 19 PASS; automated Active Response is a planned extension, not yet accepted |
+| 04 | [Linux Credential Access](04-Linux-Credential-Access/README.md) | Auditd, `/etc/shadow` access detection and constrained account response | Live lab validation and 8/8 regression recorded |
+| 05 | [Malware Detection and Threat Intelligence](05-malware-detection-threat-intelligence/README.md) | FIM intake, YARA, VirusTotal, structured telemetry and threat correlation | IN PROGRESS; live components and local regressions recorded; correlation acceptance and quarantine response remain |
+| 06 | [Windows Endpoint Detection and Response](06-Windows-Endpoint-Detection-and-Response/README.md) | Windows endpoint telemetry, Sysmon and PowerShell activity | PLANNED |
+| 07 | [Network Security Monitoring](07-Network-Security-Monitoring/README.md) | Network metadata, DNS, HTTP, TLS and threat hunting with Zeek | PLANNED |
+| 08 | [Kubernetes Runtime Security](08-Kubernetes-Runtime-Security/README.md) | Kubernetes audit events, workload behaviour and runtime detections | PLANNED |
+| 09 | [Active Directory and Kerberos Threat Detection](09-Active-Directory-and-Kerberos-Threat-Detection/README.md) | Domain identity, Kerberos authentication and AD changes | PLANNED |
+| 10 | [Email Security and Phishing Detection](10-Email-Security-and-Phishing-Detection/README.md) | Mail telemetry, authentication controls and phishing investigation | PLANNED |
+| 11 | [AWS Cloud Audit and IAM Threat Detection](11-AWS-Cloud-Audit-and-IAM-Threat-Detection/README.md) | CloudTrail, IAM, S3 and cloud control-plane events | PLANNED |
+| 12 | [Vulnerability Management and Patch Compliance](12-Vulnerability-Management-and-Patch-Compliance/README.md) | CVE exposure, remediation prioritisation and patch compliance | PLANNED |
+| 13 | [CI/CD and Software Supply-Chain Security](13-CI-CD-and-Software-Supply-Chain-Security/README.md) | Pipeline security, dependency analysis, SBOM and artifact integrity | PLANNED |
 
-## 🎯 Project Modules & Attack Scenarios
+## Lab architecture
 
+The currently documented core lab contains:
 
-| ID | Scenario Name | Focus Areas | MITRE ATT&CK | Status |
-| --- | --- | --- | --- | --- |
-| **01** | **SSH Brute Force & Compromise** | Custom XML Rules, Correlation (Level 14), Active Response (IP Drop) | T1110.001 | 🟢 Completed |
-| **02** | **Web Attack Detection (SQLi/XSS)** | Web Application Security, Log Analysis, Custom Decoders | T1190 | 🟢 Completed |
-| **03** | **File Integrity Monitoring (FIM)** | Syscheck Engine, System File Tampering, Escalation Detection | T1565.001 | 🟢 Completed |
-| **04** | **Linux Credential Access & SOAR** | Kernel Auditing (`auditd`), Custom Detection Tuning, Account Lockout & IP Blocking | T1003.008 | 🟢 Completed |
-| **05** | **Threat Intel & VirusTotal** | FIM Active Trigger, VirusTotal API Integration, Automated Host Isolation | T1204.002 | 🟢 Completed |
-| **06** | **Linux Privilege Escalation** | SUID Execution Tracking, Kernel Exploitation Monitoring, Auditd Syscall Correlation | T1548 / T1068 | 🟢 Completed |
-| **07** | **Suricata NIDS & Active Response** | Network Intrusion Detection, EVE JSON Telemetry, Automatic Traffic Drop | T1071 / T1595 | 🟢 Completed |
-| **08** | **YARA Automated Malware Quarantine** | Real-time File Scanning, YARA Rules, Automated Quarantine and Containment | T1204.002 / T1059 | 🟢 Completed |
-| **09** | **Docker Container Security Monitoring** | Docker Listener, Container Telemetry, Privileged Execution and Suspicious Docker Socket Activity | T1611 / T1609 | 🟢 Completed  |
-| **10** | **Database Audit Security Monitoring** | PostgreSQL Audit Logging, Database Activity Monitoring, Wazuh Integration and Security Event Analysis | — | 🟢 Completed |
-| **11** | **GCP Cloud Audit & IAM Threat Detection** | Google Cloud Audit Logs, Pub/Sub Ingestion, `SetIamPolicy` Detection, Custom Wazuh Rule and Regression Tests | — | 🟢 Completed |
+| System | Role | Address recorded in the lab |
+|---|---|---|
+| `my-server` | Wazuh Manager, Indexer and Dashboard | `192.168.122.178` |
+| `my-agent` | Ubuntu monitored endpoint, Wazuh Agent 001 | `192.168.122.208` |
+| `kali` | Authorised attack and validation workstation | `192.168.122.112` |
+| Fedora workstation | Repository and administration host | `172.16.62.231` (observed) |
+| VM gateway / selected trusted source | Source address observed by VMs in selected tests | `192.168.122.1` |
 
----
+The recorded Wazuh baseline is `4.14.10-1` on Manager, Indexer, Dashboard and Agent. Filebeat uses its own version scheme (`7.10.2-2` in the recorded baseline). See Project 00 for the authoritative platform status and caveats.
 
-## 🛠️ Key Skills & Technologies Demonstrated
+## Cross-project automation and response model
 
-- **SIEM/XDR Management:** Custom rule engineering (`local_rules.xml`), log decoders, correlation logic, and false-positive suppression.
-- **Endpoint Detection & Response (EDR):** YARA signature scanning, real-time FIM file integrity analysis, and Linux kernel telemetry auditing via `auditd`.
-- **Network Intrusion Detection (NIDS):** Suricata engine integration, JSON telemetry ingestion, and network-layer active response.
-- **Automated Containment (SOAR):** BASH enforcement scripting (`ossec.conf`) for automated malware isolation, file permission neutralization (`000`), user account locking (`passwd -l`), and firewall bans (`iptables`).
-- **Cloud & Container Security:** DevSecOps monitoring using Wazuh `docker-listener` to monitor daemon socket interactions and container breakout attempts.
-- **Threat Hunting & Incident Response:** Deep investigation of raw logs (`/var/log/audit/audit.log`, `/var/ossec/logs/active-responses.log`, `alerts.json`) mapped directly to MITRE ATT&CK Tactics & Techniques.
-- **Database Security:** PostgreSQL audit logging, database activity monitoring, and investigation of database security events.
-- **Cloud Security Monitoring:** Google Cloud Audit Logs, Pub/Sub event ingestion, IAM policy-change detection (`SetIamPolicy`), and custom Wazuh detection rules.
+There is intentionally **no standalone SOAR project**. Automation is an engineering requirement inside each applicable project because the response must understand the telemetry, detection confidence, asset role and failure modes of that domain.
 
+Each project must document its own response policy, even when the safe result is `alert only` or `analyst approval required`.
 
+| Response tier | Behaviour | Typical use |
+|---|---|---|
+| Tier 0 — Detect | Generate and enrich an alert; no state change | Low-confidence indicators, unfamiliar events or incomplete context |
+| Tier 1 — Guarded automation | Perform a narrowly scoped, reversible action with validation and audit | Temporary IP block, test-account lock or isolated test-file quarantine |
+| Tier 2 — Approval-gated containment | Prepare a proposed action and require analyst approval | Host isolation, production account disablement, pod/network isolation, cloud IAM changes |
+| Tier 3 — Recovery | Restore the prior state using a verified rollback procedure | Unblock, unlock, restore file, re-enable workload or revert a cloud change |
 
----
+Automation acceptance requirements:
 
-## 📁 Repository Structure
+1. Explicit trigger rule IDs and documented confidence conditions.
+2. Strict input validation; never trust a path, IP, username, container ID or cloud resource identifier merely because it appears in an alert.
+3. Least privilege and an allow-list of permitted targets.
+4. Idempotency and duplicate/replay handling.
+5. A documented `add`/`delete` contract when the action is stateful; otherwise an explicit stateless design and recovery procedure.
+6. Structured audit output with timestamps, action, target, result and correlation/test ID.
+7. A rollback or recovery procedure, including failure handling.
+8. Positive, negative, boundary, regression and live validation. Synthetic `wazuh-logtest` evidence must not be presented as proof of live response.
+9. Dry-run or canary testing before enabling a production-impacting response.
+10. A documented reason when automated response is intentionally disabled.
+
+High-impact actions such as host isolation, destructive file operations, domain account disablement and cloud IAM mutation must be approval-gated until their safety and recovery paths have been independently validated.
+
+## Rule ID registry
+
+Custom rule IDs are reserved by project. Do not copy a rule ID from an old scenario into a new project. Before adding a rule, check the project XML and this registry.
+
+| Project | Reserved range | Existing / planned use |
+|---|---:|---|
+| 01 — SSH | `100001–100019` | Existing rules `100001–100005`, `100010` |
+| 02 — Web | `100020–100029` | Existing rules `100020–100029` |
+| 03 — FIM | `100030–100039` | Existing rules `100030–100037`; `100038` reserved for a narrowly scoped automated-quarantine canary after review |
+| 04 — Linux Credential Access | `100040–100049` | Existing rules `100040–100042` |
+| 05 — Malware | `100050–100069` | Existing rules `100050–100059`; correlation/response rules reserved in the remaining range |
+| 06 — Windows EDR | `100070–100079` | Reserved |
+| 07 — Network Monitoring | `100080–100089` | Reserved |
+| 08 — Kubernetes | `100090–100099` | Reserved |
+| 09 — Active Directory | `100100–100109` | Reserved |
+| 10 — Email Security | `100110–100119` | Reserved |
+| 11 — AWS Cloud | `100120–100129` | Reserved |
+| 12 — Vulnerability Management | `100130–100139` | Reserved |
+| 13 — CI/CD Supply Chain | `100140–100149` | Reserved |
+
+The registry is a reservation, not permission to create every listed rule. Use only IDs required by a tested detection design.
+
+## Standard project structure
+
+New projects use the same evidence-oriented layout where relevant:
 
 ```text
+PROJECT/
+├── README.md
+├── STATUS.md
+├── architecture/
+├── configs/
+├── wazuh/
+│   ├── configs/
+│   ├── decoders/
+│   └── rules/
+├── scripts/
+│   ├── active-response/
+│   └── testing/
+├── tests/
+│   ├── fixtures/
+│   ├── positive/
+│   ├── negative/
+│   ├── boundary/
+│   └── regression/
+├── evidence/
+└── reports/
+```
 
-Wazuh-SOC-Lab/
-├── README.md                                # Main repository overview
-├── 01-ssh-brute-force/                      # Scenario 01: SSH brute-force detection
-├── 02-web-attack-detection/                 # Scenario 02: Web attack detection
-├── 03-active-response-ip-block/             # Scenario 03: FIM and active response
-├── 04-Linux-Credential-Access/              # Scenario 04: Linux credential access
-├── 05-virustotal-integration/               # Scenario 05: Threat intelligence integration
-├── 06-Linux-Privilege-Escalation/           # Scenario 06: Privilege escalation detection
-├── 07-Suricata-Network-IDS/                 # Scenario 07: Suricata network IDS
-├── 08-YARA-Automated-Malware-Quarantine/    # Scenario 08: YARA malware quarantine
-├── 09-Docker-Container-Security-Monitoring/ # Scenario 09: Docker security monitoring
-├── 10-Database-Audit-Security-Monitoring/   # Scenario 10: PostgreSQL database auditing
-└── 11-GCP-Cloud-Audit-Threat-Detection/     # Scenario 11: GCP Cloud Audit and IAM detection
+Only create subdirectories that are needed by the implementation. Empty directories are tracked with `.gitkeep` until real content exists.
+
+## Definition of done
+
+A project may be labelled `COMPLETE` only when:
+
+- its scope, architecture, dependencies and security boundaries are documented;
+- configurations pass the relevant Wazuh syntax/configuration checks;
+- detections have positive, negative and boundary tests;
+- regression tests have a retained, reproducible result;
+- live telemetry has been observed at the intended endpoint and Manager;
+- automated response has a safe trigger, input validation, audit trail and tested recovery, or is explicitly documented as approval-gated / not enabled;
+- evidence is sanitised, named, registered and tied to a test run;
+- README, STATUS and test report agree;
+- secrets and private credentials are excluded;
+- the staged Git diff has been reviewed before commit.
+
+## Repository safety rules
+
+- Run attack simulations only in the isolated lab or against systems for which testing is authorised.
+- Never commit API keys, service-account keys, passwords, private keys, agent keys, certificates or unredacted credential material.
+- Do not replace a complete `ossec.conf` with a project fragment. Merge only the required blocks and preserve unrelated configuration.
+- Do not enable a custom Active Response before testing malformed input, wrong rule IDs, wrong agents, out-of-scope targets, duplicate events and recovery.
+- Do not use global firewall flushes or broad Docker cleanup as a containment shortcut.
+- Preserve the existing Tracecat/Temporal/PostgreSQL/Redis/MinIO/Caddy stack on `my-server` during Wazuh maintenance.
+- Do not use destructive Git commands (`reset --hard`, broad `clean`, indiscriminate stash) to resolve project changes.
+
+## Recommended implementation order
+
+1. Finish Project 05 correlation acceptance and controlled file quarantine; keep host isolation disabled until the file-level response is proven.
+2. Complete Project 03 Active Response as a separate, canary-scoped extension. Do not auto-quarantine sensitive production paths.
+3. Reconcile the remaining Project 01/02/03 documentation and regression status.
+4. Build Project 06 Windows EDR, then 07 Zeek-based Network Monitoring.
+5. Continue with 08 Kubernetes, 09 Active Directory and 10 Email Security.
+6. Build 11 AWS Cloud, 12 Vulnerability Management and 13 CI/CD Supply Chain.
+
+The target is 14 numbered directories (`00–13`), not 15. Automated response is implemented within each project according to its risk; there is no Project 14 SOAR module.
