@@ -16,14 +16,14 @@ Status snapshot: 2026-12-03. Status labels describe the repository evidence curr
 | 03 | [FIM and System Tampering](03-fim-system-tampering/README.md) | File integrity, Who-data, persistence detection and controlled quarantine | Quarantine regression recorded as 19 PASS; automated Active Response is a planned extension, not yet accepted |
 | 04 | [Linux Credential Access](04-Linux-Credential-Access/README.md) | Auditd, `/etc/shadow` access detection and constrained account response | Live lab validation and 8/8 regression recorded |
 | 05 | [Malware Detection and Threat Intelligence](05-malware-detection-threat-intelligence/README.md) | FIM intake, YARA, VirusTotal, structured telemetry and threat correlation | IN PROGRESS; live components and local regressions recorded; correlation acceptance and quarantine response remain |
-| 06 | [Windows Endpoint Detection and Response](06-Windows-Endpoint-Detection-and-Response/README.md) | Windows endpoint telemetry, Sysmon and PowerShell activity | PLANNED |
-| 07 | [Network Security Monitoring](07-Network-Security-Monitoring/README.md) | Network metadata, DNS, HTTP, TLS and threat hunting with Zeek | PLANNED |
-| 08 | [Kubernetes Runtime Security](08-Kubernetes-Runtime-Security/README.md) | Kubernetes audit events, workload behaviour and runtime detections | PLANNED |
-| 09 | [Active Directory and Kerberos Threat Detection](09-Active-Directory-and-Kerberos-Threat-Detection/README.md) | Domain identity, Kerberos authentication and AD changes | PLANNED |
-| 10 | [Email Security and Phishing Detection](10-Email-Security-and-Phishing-Detection/README.md) | Mail telemetry, authentication controls and phishing investigation | PLANNED |
-| 11 | [AWS Cloud Audit and IAM Threat Detection](11-AWS-Cloud-Audit-and-IAM-Threat-Detection/README.md) | CloudTrail, IAM, S3 and cloud control-plane events | PLANNED |
-| 12 | [Vulnerability Management and Patch Compliance](12-Vulnerability-Management-and-Patch-Compliance/README.md) | CVE exposure, remediation prioritisation and patch compliance | PLANNED |
-| 13 | [CI/CD and Software Supply-Chain Security](13-CI-CD-and-Software-Supply-Chain-Security/README.md) | Pipeline security, dependency analysis, SBOM and artifact integrity | PLANNED |
+| 06 | [Network Security Monitoring and Intrusion Detection](06-network-security-monitoring/README.md) | Zeek, Suricata, DNS/HTTP/TLS telemetry and network threat hunting | PLANNED |
+| 07 | [Linux Privilege Escalation Detection](07-linux-privilege-escalation-detection/README.md) | sudo, Auditd, SUID/SGID, capabilities and Linux privilege-boundary monitoring | PLANNED |
+| 08 | [Container and Runtime Security](08-container-and-runtime-security/README.md) | Docker/Podman runtime telemetry, Falco and container behaviour | PLANNED |
+| 09 | [Identity and Access Management Security](09-identity-and-access-management-security/README.md) | Keycloak, OAuth 2.0/OIDC, MFA, roles, tokens and central identity events | PLANNED |
+| 10 | [Cloud Security Monitoring and Audit](10-cloud-security-monitoring-and-audit/README.md) | CloudTrail, IAM, S3, cloud control-plane activity and audit | PLANNED |
+| 11 | [Vulnerability Management and Patch Compliance](11-vulnerability-management-and-patch-compliance/README.md) | CVE exposure, endpoint inventory, prioritisation and remediation verification | PLANNED |
+| 12 | [API Security and Detection](12-api-security-and-detection/README.md) | API authentication, authorisation, JWT, BOLA/IDOR and abuse detection | PLANNED |
+| 13 | [CI/CD and Software Supply-Chain Security](13-ci-cd-and-software-supply-chain-security/README.md) | Pipeline integrity, dependencies, SBOM, artifact signing and provenance | PLANNED |
 
 ## Lab architecture
 
@@ -78,36 +78,48 @@ Custom rule IDs are reserved by project. Do not copy a rule ID from an old scena
 | 03 — FIM | `100030–100039` | Existing rules `100030–100037`; `100038` reserved for a narrowly scoped automated-quarantine canary after review |
 | 04 — Linux Credential Access | `100040–100049` | Existing rules `100040–100042` |
 | 05 — Malware | `100050–100069` | Existing rules `100050–100059`; correlation/response rules reserved in the remaining range |
-| 06 — Windows EDR | `100070–100079` | Reserved |
-| 07 — Network Monitoring | `100080–100089` | Reserved |
-| 08 — Kubernetes | `100090–100099` | Reserved |
-| 09 — Active Directory | `100100–100109` | Reserved |
-| 10 — Email Security | `100110–100119` | Reserved |
-| 11 — AWS Cloud | `100120–100129` | Reserved |
-| 12 — Vulnerability Management | `100130–100139` | Reserved |
-| 13 — CI/CD Supply Chain | `100140–100149` | Reserved |
+| 06 — Network Security Monitoring and Intrusion Detection | `100070–100079` | Reserved |
+| 07 — Linux Privilege Escalation Detection | `100080–100089` | Reserved |
+| 08 — Container and Runtime Security | `100090–100099` | Reserved |
+| 09 — Identity and Access Management Security | `100100–100109` | Reserved |
+| 10 — Cloud Security Monitoring and Audit | `100110–100119` | Reserved |
+| 11 — Vulnerability Management and Patch Compliance | `100120–100129` | Reserved |
+| 12 — API Security and Detection | `100130–100139` | Reserved |
+| 13 — CI/CD and Software Supply-Chain Security | `100140–100149` | Reserved |
 
 The registry is a reservation, not permission to create every listed rule. Use only IDs required by a tested detection design.
 
-## Standard project structure
+## Repository layout convention
 
-New projects use the same evidence-oriented layout where relevant:
+Project 00 is the infrastructure baseline and intentionally uses an infrastructure-specific structure:
+
+```text
+00-wazuh-installation-and-agent-deployment/
+├── README.md
+├── STATUS.md
+├── config/
+├── docs/
+├── improvement-plan/
+├── scripts/
+├── tests/
+├── evidence/
+└── reports/
+```
+
+Scenario Projects 01–13 follow a shared evidence-oriented structure. Only create optional directories when the implementation needs them; domain-specific additions such as `sample-logs/`, `yara-rules/` or `archive/` are valid when documented.
 
 ```text
 PROJECT/
 ├── README.md
-├── STATUS.md
 ├── architecture/
-├── configs/
+├── configs/                  # domain-native tool/service configuration
 ├── wazuh/
-│   ├── configs/
-│   ├── decoders/
+│   ├── configs/              # Wazuh Agent/Manager fragments
+│   ├── decoders/             # only when custom parsing is required
 │   └── rules/
 ├── scripts/
-│   ├── active-response/
-│   └── testing/
+│   └── response/             # optional, reviewed response tools
 ├── tests/
-│   ├── fixtures/
 │   ├── positive/
 │   ├── negative/
 │   ├── boundary/
@@ -116,7 +128,7 @@ PROJECT/
 └── reports/
 ```
 
-Only create subdirectories that are needed by the implementation. Empty directories are tracked with `.gitkeep` until real content exists.
+`configs/` and `wazuh/configs/` have different responsibilities and must not be conflated. Empty directories may use `.gitkeep`; an empty directory or template is not evidence of an implemented capability.
 
 ## Definition of done
 
@@ -145,11 +157,10 @@ A project may be labelled `COMPLETE` only when:
 
 ## Recommended implementation order
 
-1. Finish Project 05 correlation acceptance and controlled file quarantine; keep host isolation disabled until the file-level response is proven.
-2. Complete Project 03 Active Response as a separate, canary-scoped extension. Do not auto-quarantine sensitive production paths.
-3. Reconcile the remaining Project 01/02/03 documentation and regression status.
-4. Build Project 06 Windows EDR, then 07 Zeek-based Network Monitoring.
-5. Continue with 08 Kubernetes, 09 Active Directory and 10 Email Security.
-6. Build 11 AWS Cloud, 12 Vulnerability Management and 13 CI/CD Supply Chain.
-
-The target is 14 numbered directories (`00–13`), not 15. Automated response is implemented within each project according to its risk; there is no Project 14 SOAR module.
+1. Finish Project 05 correlation acceptance and controlled manual quarantine; keep Active Response disabled until safety gates pass.
+2. Complete Project 03 final regression/evidence reconciliation and review the separate canary-only response plan.
+3. Reconcile the remaining Project 01 and Project 02 regression/evidence documentation.
+4. Build Project 06 Network Security Monitoring, then Project 07 Linux Privilege Escalation Detection.
+5. Continue with Project 08 Container and Runtime Security and Project 09 Identity and Access Management Security.
+6. Build Project 10 Cloud Security Monitoring, Project 11 Vulnerability Management and Project 12 API Security.
+7. Finish with Project 13 CI/CD and Software Supply-Chain Security.
