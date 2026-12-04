@@ -1,0 +1,28 @@
+[PASS] Required command available: dpkg-query
+[PASS] Required command available: systemctl
+[PASS] Required command available: apt-mark
+[PASS] Required command available: ss
+[PASS] Required command available: grep
+[PASS] Required command available: pgrep
+===== WAZUH AGENT BASELINE =====
+[PASS] wazuh-agent version 4.14.10-1
+[PASS] wazuh-agent active and enabled
+[PASS] wazuh-agent is held
+[PASS] Wazuh APT source carries WAZUH-SOC-LAB DISABLED marker
+[PASS] Agent points to 192.168.122.178:1514/TCP
+[PASS] TCP connectivity to 192.168.122.178:1514
+[PASS] FIM lab watch path and report_changes are configured
+[PASS] Whodata is enabled for /etc
+[PASS] Legacy duplicate default Syscheck directory declarations absent
+[PASS] wazuh-agentd process running
+[PASS] wazuh-logcollector process running
+[PASS] wazuh-syscheckd process running
+[PASS] wazuh-modulesd process running
+[PASS] wazuh-execd process running
+
+===== BASELINE SUMMARY =====
+Role:  agent
+PASS:  20
+WARN:  0
+FAIL:  0
+RESULT: PASS

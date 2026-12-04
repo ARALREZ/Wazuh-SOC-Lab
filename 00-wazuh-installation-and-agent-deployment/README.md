@@ -62,3 +62,61 @@ The historical FIM test from 2026-11-10 confirmed Manager-side alert generation 
 4. Keep the Wazuh central components on exactly the same release version. Keep the Agent at the same version as the Manager for this lab. Wazuh compatibility permits a Manager newer than an Agent, but not an older Manager.
 5. Package holds and the disabled Wazuh APT source prevent routine package upgrades. They do not replace a planned, coordinated upgrade procedure.
 6. Treat Project 00 as the infrastructure baseline. Custom detection logic and Active Response acceptance tests remain in their scenario projects.
+## Latest validation — 2026-12-04
+
+The Project 00 closeout validation was completed on 2026-12-04.
+
+### Baseline and checker validation
+
+- Manager baseline checker: 26 PASS, 0 WARN, 0 FAIL (observed during the
+  2026-12-04 Manager validation session).
+- Agent baseline checker: 20 PASS, 0 WARN, 0 FAIL.
+- A fresh Agent regression run after the process-detection correction also
+  returned 20 PASS, 0 WARN, 0 FAIL.
+- Agent `001` was Active and connected to Manager `192.168.122.178:1514/TCP`.
+- Updated `scripts/verify-baseline.sh` SHA256:
+  `9bbab339842044959af33b441770fd51957b72fd90a58b74a1bba446c98d158c`.
+
+The corrected process checks use `pgrep -f -x` against the full executable
+path `/var/ossec/bin/<process>`, including `wazuh-logcollector`.
+
+### Live FIM — CREATE, MODIFY and DELETE
+
+Test ID: `p00-fim-live-20261204T091554Z`
+Agent: `001` (`my-agent`)
+Monitored path: `/opt/wazuh-fim-lab/watch/p00-fim-live-20261204T091554Z.txt`
+
+All three operations were performed on the Agent. The Manager received
+`added`, `modified` and `deleted` events under rule `100030` (level 5).
+The operator confirmed that all three events were visible in Wazuh Dashboard.
+Rule `100030` belongs to Project 03; Project 03 rules and configuration were
+not modified as part of this validation.
+
+Evidence:
+- [Live FIM manifest](evidence/fim-live-2026-12-04/evidence-manifest.md)
+- [Agent operation record](evidence/fim-live-2026-12-04/agent-fim-operations.md)
+- [Manager alert records](evidence/fim-live-2026-12-04/manager-fim-events.jsonl)
+- [Dashboard verification](evidence/fim-live-2026-12-04/dashboard-verification.md)
+
+**Evidence limitation:** Dashboard visibility was operator-confirmed, but a
+Dashboard screenshot was not saved in this evidence directory. A later
+repeat run (`p00-fim-live-20261204T094406Z`) is excluded from the accepted
+FIM evidence because the DELETE was performed before separately confirming
+the Manager MODIFY alert; its records were not archived.
+
+### Backup and staged restore
+
+A backup and staged restore test was performed for
+`/var/ossec/etc/local_internal_options.conf`. The original, backup and
+restored test copy had the same SHA256:
+
+`73252a6f47fff93d8ce62ca70a8f9196a216d5e09dc2228758fcf0b0ac77133f`
+
+The restore was performed into a separate test directory. The active
+configuration was not overwritten, `wazuh-manager` remained active, and no
+service restart was performed. See
+[backup/restore evidence](evidence/backup-restore-2026-12-04/evidence-manifest.md).
+
+Historical baseline evidence dated 2026-11-21 and historical FIM evidence
+dated 2026-11-10 are retained and should be read as historical snapshots,
+not as the latest validation result.

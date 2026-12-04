@@ -64,3 +64,31 @@ sudo EXPECTED_WAZUH_VERSION=4.14.10-1 \
 - Listener checks are intentionally specific to this lab's documented architecture. Review them before reusing the script in another topology.
 - The API loopback check is expected only after completing and validating the network-hardening change in `docs/08-network-exposure-and-hardening.md`.
 - Record command output, host, UTC timestamp and exit code in `reports/test-results.md`. Never paste passwords, API tokens, private keys or `client.keys` into evidence.
+## Regression validation — 2026-12-04
+
+The Agent baseline checker was corrected after the original process check
+reported a false negative for `wazuh-logcollector`. Linux `comm` names can
+be truncated; the previous `pgrep -x "$proc"` could therefore fail to match
+the full process name.
+
+The corrected process check uses:
+
+```bash
+pgrep -f -x "/var/ossec/bin/${proc}"
+```
+
+The checker also verifies that `pgrep` is installed.
+
+Validation performed on 2026-12-04:
+
+- `bash -n scripts/verify-baseline.sh`: PASS.
+- Local and remote Agent checker SHA256 matched:
+  `9bbab339842044959af33b441770fd51957b72fd90a58b74a1bba446c98d158c`.
+- Agent run: 20 PASS, 0 WARN, 0 FAIL; `RESULT: PASS`.
+- All five processes were detected: `wazuh-agentd`, `wazuh-logcollector`,
+  `wazuh-syscheckd`, `wazuh-modulesd` and `wazuh-execd`.
+
+Evidence: `../../evidence/baseline-2026-12-04/`.
+
+The checker is read-only. This regression did not restart services, modify
+Agent configuration or install packages.

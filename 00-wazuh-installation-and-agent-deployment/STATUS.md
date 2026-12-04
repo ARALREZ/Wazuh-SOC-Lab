@@ -1,8 +1,8 @@
 # Deployment Status
 
-Last updated: 2026-11-21
+Last updated: 2026-12-04
 
-**Overall status: COMPLETE — BASELINE DEPLOYMENT VALIDATED**
+**Overall status: COMPLETE — BASELINE, LIVE FIM, STAGED BACKUP/RESTORE AND REGRESSION VALIDATED; EVIDENCE LIMITATIONS DOCUMENTED (2026-12-04)**
 
 Project 00 acceptance scope is the deployed platform, component versions, service health, Agent enrollment/connectivity, package protection and baseline SSH event ingestion. It does not certify the custom detections or Active Response scenarios in Projects 01–04.
 
@@ -19,7 +19,10 @@ Project 00 acceptance scope is the deployed platform, component versions, servic
 | 07 | Install the Wazuh agent | COMPLETE | Agent package version and service reverified on 2026-11-21. |
 | 08 | Enroll and connect the agent | COMPLETE | Agent 001 (`my-agent`) reported `Active`; TCP/1514 connectivity passed. |
 | 09 | SSH event-ingestion smoke test | COMPLETE — LIVE INGESTION | One controlled Kali-to-Agent authentication attempt was present in the Agent journal and Manager alerts. See [SSH evidence](evidence/ssh-event-ingestion-2026-11-21.md). |
-| 10 | Real-time FIM validation | HISTORICAL — MANAGER SIDE | Manager-side create/modify/delete alert evidence is dated 2026-11-10. Dashboard verification was not captured. Current Syscheck/Whodata process state was observed on 2026-11-21; no new file-operation test was claimed. See [historical FIM evidence](evidence/fim-validation-2026-11-10.md). |
+| 10 | Real-time FIM validation | COMPLETE — LIVE | 2026-12-04 CREATE/MODIFY/DELETE received by Manager and confirmed visible in Dashboard by operator. See [live FIM evidence](evidence/fim-live-2026-12-04/evidence-manifest.md). |
+| 11 | Backup and staged restore validation | COMPLETE — STAGED | `local_internal_options.conf` backup and staged restore passed SHA256 and `cmp`; active file unchanged. |
+| 12 | Agent baseline checker regression | COMPLETE | Fresh Agent run: 20 PASS, 0 WARN, 0 FAIL; local and remote checker SHA256 matched. |
+| 13 | Documentation and evidence synchronization | COMPLETE | Project 00 docs and evidence manifests synchronized on 2026-12-04; final diff review is part of this closeout. |
 
 ## Current version and package-hold baseline
 
@@ -99,3 +102,43 @@ The several log records are different messages from one SSH connection, not seve
 - The current Agent configuration monitors `/opt/wazuh-fim-lab/watch` with Whodata and report-changes. The engine was observed running on 2026-11-21. No new FIM file-operation test was performed as part of this Project 00 closeout.
 - The server also hosts Tracecat/Temporal containers and volumes. Preserve them.
 - Project 00 does not validate attack-specific rules or Active Response from Projects 01–04.
+## 2026-12-04 closeout validation
+
+### Baseline and regression
+
+- Manager baseline checker: 26 PASS, 0 WARN, 0 FAIL (observed in the
+  2026-12-04 Manager validation session).
+- Agent baseline checker: 20 PASS, 0 WARN, 0 FAIL.
+- Fresh Agent regression after the checker fix: 20 PASS, 0 WARN, 0 FAIL.
+- Updated checker SHA256: `9bbab339842044959af33b441770fd51957b72fd90a58b74a1bba446c98d158c`.
+- Agent process checks cover `wazuh-agentd`, `wazuh-logcollector`,
+  `wazuh-syscheckd`, `wazuh-modulesd` and `wazuh-execd`.
+
+### Live FIM
+
+Test ID: `p00-fim-live-20261204T091554Z`; Agent `001`; path
+`/opt/wazuh-fim-lab/watch/p00-fim-live-20261204T091554Z.txt`.
+CREATE, MODIFY and DELETE alerts were received by Manager as `added`,
+`modified` and `deleted`, respectively, under rule `100030` (Project 03).
+The operator confirmed all three events were visible in Dashboard. A
+Dashboard screenshot was not archived. No Project 03 rule or configuration
+was changed.
+
+Evidence: `evidence/fim-live-2026-12-04/`.
+
+### Backup and staged restore
+
+`/var/ossec/etc/local_internal_options.conf` was backed up and restored into
+a separate staged test copy. Original, backup and restored copy matched
+SHA256 `73252a6f47fff93d8ce62ca70a8f9196a216d5e09dc2228758fcf0b0ac77133f`. The active file was not overwritten; Manager remained
+active and no service restart occurred.
+
+Evidence: `evidence/backup-restore-2026-12-04/`.
+
+### Closeout scope and limitations
+
+Project 00 is complete for its defined baseline, telemetry-ingestion, live
+FIM, staged backup/restore and checker-regression scope. This does not
+certify the detection or Active Response scenarios in Projects 01–05. The
+Dashboard confirmation is operator-reported without an archived screenshot;
+the restore test was staged and did not replace the active configuration.

@@ -117,7 +117,7 @@ summary() {
   return 1
 }
 
-for cmd in dpkg-query systemctl apt-mark ss grep; do
+for cmd in dpkg-query systemctl apt-mark ss grep pgrep; do
   need_command "$cmd"
 done
 
@@ -209,7 +209,7 @@ else
   fi
 
   for proc in wazuh-agentd wazuh-logcollector wazuh-syscheckd wazuh-modulesd wazuh-execd; do
-    if pgrep -x "$proc" >/dev/null 2>&1; then
+    if pgrep -f -x "/var/ossec/bin/${proc}" >/dev/null 2>&1; then
       pass "$proc process running"
     else
       fail "$proc process not running"
