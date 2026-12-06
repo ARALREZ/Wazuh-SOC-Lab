@@ -1,133 +1,204 @@
 # Project 01 — SSH Brute Force Detection
 
-**Status:** DONE
-**Platform:** Wazuh 4.14.10  
-**Last updated:** 2026-12-06
+**Status:** DONE — accepted validation scope
+**Platform:** Wazuh 4.14.10-1
+**Last validated:** 2026-12-06
 
 ## Overview
 
-This project demonstrates SSH authentication threat detection and automated response using Wazuh.
+Project 01 implements SSH authentication threat detection and automated
+response using Wazuh.
 
-The lab focuses on detecting repeated failed SSH logins, brute-force activity, password spraying, failed public-key authentication and successful authentication following suspicious failed-login activity. Selected high-severity detections can trigger automated IP blocking through Wazuh Active Response.
+The scenario covers repeated failed SSH authentication, brute-force
+activity, password spraying, public-key authentication failures,
+successful authentication following suspicious failures and trusted
+administrative source identification.
 
-The project is an applied detection-engineering scenario. Wazuh platform installation and initial agent deployment are documented separately in Project 00.
+Selected high-severity detections trigger automated IP containment
+through Wazuh Active Response and the `firewall-drop` command.
 
 ## Scope
 
-The implementation includes:
+The project includes:
 
-- SSH authentication event collection from the monitored Linux endpoint.
+- SSH authentication event collection.
 - Custom Wazuh detection rules.
-- Correlation of authentication events.
+- Event correlation and hidden correlation anchors.
 - Trusted-source exclusion.
-- Active Response using `firewall-drop`.
-- Positive, negative, boundary and regression tests.
-- Live validation of detection and firewall response.
+- Active Response and firewall enforcement.
+- Positive, negative and boundary test cases.
+- Fast and slow regression tests.
+- Live SSH and firewall validation.
+- Evidence retention and validation documentation.
 
-## Lab
+## Lab environment
 
 | System | Role | Address |
 |---|---|---|
 | Kali | Authorized test host | `192.168.122.112` |
 | `my-agent` | Monitored Ubuntu endpoint | `192.168.122.208` |
 | `my-server` | Wazuh Manager | `192.168.122.178` |
-| Fedora | Administration / trusted source | `192.168.122.1` as observed by the Agent |
+| Fedora | Administration / trusted source | `192.168.122.1` as observed by Agent |
 
-Wazuh Manager and Agent use package version `4.14.10-1`.
+Wazuh Manager and Agent package version: `4.14.10-1`.
 
-## Detection and Response
+Operating system on Manager and Agent: Ubuntu 24.04.5 LTS.
 
-The project contains the following custom rules:
+## Detection rules
 
-| Rule ID | Purpose |
-|---|---|
-| `100001` | SSH soft detection |
-| `100002` | SSH brute-force detection |
-| `100003` | Failed public-key authentication |
-| `100004` | SSH password spraying |
-| `100005` | Successful login following correlated failed authentication |
-| `100010` | Trusted-source identification |
+The project uses six user-facing detection and identification rules
+and one internal correlation anchor.
 
+| Rule ID | Purpose | Level |
+|---|---|---:|
+| `100001` | SSH soft detection | 6 |
+| `100002` | Confirmed SSH brute force | 10 |
+| `100003` | Failed public-key authentication | 6 |
+| `100004` | SSH password spraying | 10 |
+| `100005` | Successful login following correlated failures | 14 |
+| `100010` | Trusted-source identification | 3 |
+| `100011` | Hidden SSH failure correlation anchor (`no_log`) | 1 |
 
+Rule `100011` is an internal correlation mechanism. It suppresses
+individual anchor alerts and supplies matching events to the
+higher-level detection rules.
 
-<!-- P01_AR_POLICY_START -->
-Active Response is configured for rules `100002`, `100004` and `100005`. All three use `firewall-drop`, `location=local` and a 600-second timeout.
-<!-- P01_AR_POLICY_END -->
+## Active Response policy
 
-Detailed rule conditions, thresholds and event correlation are documented in the architecture files. The repository XML files are the configuration references for this project.
+Active Response is enabled for the following rules:
 
-## Documentation
+| Rule ID | Command | Location | Timeout |
+|---|---|---|---:|
+| `100002` | `firewall-drop` | `local` | 600 seconds |
+| `100004` | `firewall-drop` | `local` | 600 seconds |
+| `100005` | `firewall-drop` | `local` | 600 seconds |
+
+The response blocks are maintained in:
+
+`wazuh/configs/active-response.xml`
+
+The response policy intentionally does not block on rules
+`100001`, `100003`, `100010` or the internal anchor `100011`.
+
+Rule `100001` provides an initial detection signal.
+Rule `100003` identifies a public-key authentication failure.
+Rule `100010` identifies the trusted administrative source.
+
+Not every authentication anomaly should automatically cause
+firewall containment.
+
+The trusted source is `192.168.122.1`, as observed by the Agent.
+
+## Correlation model
+
+The internal rule `100011` matches failed SSH authentication events
+from non-trusted sources.
+
+The main detection rules use source IP, username and event-window
+constraints to separate brute force activity from password spraying.
+
+Rule `100005` correlates a successful authentication event with
+an earlier `100001` soft-detection event for the same source IP
+and username within the configured time window.
+
+See:
 
 - [System architecture](architecture/architecture.md)
 - [Detection flow](architecture/detection-flow.md)
-- [Correlation anchor for rule 100011](architecture/correlation-anchor-100011.md)
-- [Test results](reports/test-results.md)
-- [Evidence register](evidence/README.md)
-- [Expected regression results](tests/regression/expected-results.md)
+- [Correlation anchor 100011](architecture/correlation-anchor-100011.md)
 
-## Tests
+## Regression tests
 
-The regression runner is `tests/regression/test_ssh_rules.py`.
+The regression runner is:
 
-It contains 17 fast cases and 6 slow time-window cases. The runner uses the local Wazuh `wazuh-logtest` utility and must be executed on the Wazuh Manager. Run results must be recorded in `reports/test-results.md` only after the corresponding test run has actually completed.
+`tests/regression/test_ssh_rules.py`
 
-Synthetic `wazuh-logtest` results do not prove live SSH connectivity or firewall enforcement. Those require separate live tests and evidence.
+The runner defines:
 
-## Current Status
+- 17 fast regression cases.
+- 6 slow time-window cases.
 
-**Status: DONE — accepted validation scope (2026-12-06).**
+Accepted validation results:
 
-The project implements and validates SSH soft detection, brute-force detection, public-key authentication failures, password spraying, successful authentication following suspicious failures and trusted-source identification.
+| Test suite | Result |
+|---|---|
+| Fast regression | 17/17 PASS |
+| Selected slow regression | 5/5 PASS |
+| Additional boundary case | Excluded from accepted scope |
+| Focused rule 100005 tests | 4/4 PASS |
+| `wazuh-analysisd -t` | PASS |
 
-Live detection scenarios for rules `100001`, `100002`, `100003`, `100004`, `100005` and `100010` have been validated.
+The accepted regression scope is 17 fast and 5 selected slow cases.
+The additional boundary case is not counted as passed.
 
-The Active Response path has been validated for `100002`, `100004` and `100005`: Manager alert, Agent execution, actual firewall DROP, blocked TCP/22 connection, automatic deletion and restored SSH access.
+Synthetic `wazuh-logtest` results are separate from live SSH
+and firewall validation.
 
-Regression evidence: 17/17 fast cases PASS and 5/5 selected slow cases PASS. One additional boundary case was explicitly excluded from the accepted evidence scope and is not counted as passed.
+## Live validation
 
-See [Test Results](reports/test-results.md) and [Evidence Register](evidence/README.md) for the validation details.
+Live SSH detection has been validated for:
 
-## Related Project
+- Rule `100001`.
+- Rule `100002`.
+- Rule `100003`.
+- Rule `100004`.
+- Rule `100005`.
+- Rule `100010`.
+
+The Active Response path has been validated for rules
+`100002`, `100004` and `100005`.
+
+The validated response sequence is:
+
+1. Manager generates the triggering alert.
+2. Active Response executes `add` on the Agent.
+3. Firewall receives the DROP rule.
+4. New TCP/22 connections from the blocked source are rejected
+   or time out.
+5. Active Response executes automatic `delete` after the
+   configured 600-second timeout.
+6. Firewall block is removed.
+7. TCP/22 connectivity and SSH access are restored.
+
+The 100002 recovery test on 2026-12-06 confirmed renewed TCP/22
+availability and successful SSH authentication from Kali.
+
+The 100004 scenario uses five different usernames.
+The 100005 scenario uses three failed SSH attempts followed by
+a successful authentication.
+
+The configured Active Response timeout remains 600 seconds.
+
+## Evidence
+
+The evidence register is maintained in:
+
+`evidence/README.md`
+
+Test results are maintained in:
+
+`reports/test-results.md`
+
+The accepted validation package is stored under:
+
+`evidence/validation-20261205/`
+
+Some files in that directory are historical snapshots from
+2026-12-05. Their original contents are retained. The final
+validation status and later operational results are recorded
+separately in the current report.
+
+## Current status
+
+**DONE — accepted validation scope (2026-12-06).**
+
+Detection, correlation, regression testing and the configured
+Active Response scenarios have been validated.
+
+The project is considered complete within the documented
+accepted validation scope. The excluded boundary case is not
+represented as a passing test.
+
+## Related project
 
 [Project 00 — Wazuh Installation and Agent Deployment](../00-wazuh-installation-and-agent-deployment/README.md)
-
-<!-- VALIDATION-UPDATE-20261205 -->
-
-## Validation update — 5 December 2026
-
-**Project status: IN PROGRESS**
-
-Wazuh version: 4.14.10-1.
-
-### Detection rules
-
-| Rule | Purpose |
-|---|---|
-| 100001 | SSH soft detection |
-| 100002 | Confirmed SSH brute force |
-| 100003 | Public-key authentication failure |
-| 100004 | Password spraying |
-| 100005 | Successful login following brute-force detection |
-| 100010 | Trusted administrative source |
-| 100011 | Hidden SSH correlation anchor (`no_log`) |
-
-Trusted administrative source: `192.168.122.1`.
-
-### Validation evidence
-
-- Fast regression: 17/17 PASS.
-- Selected slow regression: 5/5 PASS.
-- Focused rule 100005 tests: 4/4 PASS.
-- `wazuh-analysisd -t`: PASS.
-
-Accepted regression scope: 22 selected cases.
-
-Rules 100002 and 100005 are configured for `firewall-drop`
-with a 600-second timeout.
-
-Fresh live Active Response verification and final Git review
-remain outstanding.
-
-Evidence: `evidence/validation-20261205/`.
-
-<!-- END VALIDATION-UPDATE-20261205 -->

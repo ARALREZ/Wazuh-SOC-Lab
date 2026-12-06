@@ -2,24 +2,31 @@
 
 ## 1. Purpose
 
-Project 01 implements an SSH authentication detection and response scenario using Wazuh. It monitors SSH authentication activity on a Linux endpoint, evaluates events with default and custom Wazuh rules, and applies automated IP containment for selected high-severity detections.
+Project 01 implements an SSH authentication detection and response
+scenario using Wazuh.
 
-The design separates event collection, central analysis, alert generation, response execution and validation.
+The design separates event collection, central analysis, detection,
+correlation, alert generation, automated response and validation.
 
-## 2. Lab Topology
+The project distinguishes normal authentication failures, brute-force
+activity, password spraying, public-key authentication failures and
+successful authentication following suspicious failures.
+
+## 2. Lab topology
 
 | System | Role | Operating system | Address |
 |---|---|---|---|
-| Kali | Authorized attacker / test host | Kali Linux | `192.168.122.112` |
+| Kali | Authorized test host | Kali Linux | `192.168.122.112` |
 | `my-agent` | Monitored endpoint / Wazuh Agent | Ubuntu 24.04.5 LTS | `192.168.122.208` |
 | `my-server` | Wazuh Manager | Ubuntu 24.04.5 LTS | `192.168.122.178` |
 | Fedora | Administration / trusted source | Fedora | `192.168.122.1` as observed by Agent |
 
-The Fedora address shown above is the source address observed by the Agent for Fedora-originated SSH traffic. Do not replace it with another Fedora interface address unless the actual network path has been rechecked.
+The trusted-source address is the address observed by the Agent
+for Fedora-originated SSH traffic.
 
-Wazuh Manager and Agent package versions in the validated lab baseline are `4.14.10-1`.
+Wazuh Manager and Agent package version: `4.14.10-1`.
 
-## 3. Component Architecture
+## 3. Component architecture
 
 ```text
 +-----------------------+
@@ -33,7 +40,7 @@ Wazuh Manager and Agent package versions in the validated lab baseline are `4.14
 | my-agent              |
 | 192.168.122.208       |
 | Ubuntu / Wazuh Agent  |
-| journald / SSH        |
+| SSH / journald        |
 +-----------+-----------+
             |
             | Wazuh event forwarding
@@ -53,92 +60,218 @@ Wazuh Manager and Agent package versions in the validated lab baseline are `4.14
 | Detection visibility  |
 +-----------------------+
 
-For rule 100002 or 100005:
+For rules 100002, 100004 and 100005:
 
-Wazuh Manager -- Active Response --> my-agent firewall
+Wazuh Manager
+      |
+      | Active Response: firewall-drop
+      v
+my-agent firewall
+      |
+      +--> DROP source IP
+      |
+      +--> automatic DELETE after 600 seconds
 ```
-## 4. Event Collection
 
-SSH authentication events are collected from journald on my-agent by the Wazuh Agent and forwarded to my-server over TCP port 1514.
+## 4. Event collection
 
-The current deployment already collects the relevant SSH events through journald. Do not add /var/log/auth.log as a second input without first checking whether it would duplicate the same events.
+SSH authentication events are collected on `my-agent` and
+forwarded to `my-server` by the Wazuh Agent over TCP/1514.
 
-## 5. Detection Layer
+The deployed environment collects the relevant SSH events through
+journald.
 
-The project rules are maintained in:
-```text
-wazuh/rules/ssh_brute_force_rules.xml
-```
-The deployed Manager copy is:
-```text
-/var/ossec/etc/rules/ssh_brute_force_rules.xml
-```
-The Manager loads the project rules through its configured etc/rules directory. The project file is kept separate from local_rules.xml.
+Do not configure a second authentication log input without first
+checking for duplicate event ingestion.
 
-| Rule ID | Detection | Level | High-level condition |
+## 5. Detection and correlation layer
+
+Project rules are maintained in:
+
+`wazuh/rules/ssh_brute_force_rules.xml`
+
+The deployed Manager configuration uses the versioned project rules.
+
+| Rule | Purpose | Level | Condition |
 |---|---|---:|---|
-| `100010` | Trusted source | 3 | Failed SSH authentication from `192.168.122.1` |
-| `100001` | SSH soft detection | 6 | 3 matching failed-password events from the same source IP within 120 seconds |
-| `100002` | SSH brute force | 10 | `frequency=4`, `timeframe=120`, same source IP and same username |
-| `100003` | Failed public-key authentication | 6 | Parent rule `5716` and `Failed publickey` match |
-| `100004` | Password spraying | 10 | 5 failed events from the same source IP using different usernames within 300 seconds |
-| `100005` | Successful login after correlated failures | 14 | Successful authentication correlated with the `authentication_failed` group, same source IP and username, within 300 seconds |
+| `100010` | Trusted source | 3 | Parent 5760 and source IP `192.168.122.1` |
+| `100011` | Internal correlation anchor | 1 | Parent 5760, excludes trusted source, `no_log` |
+| `100001` | SSH soft detection | 6 | 3 matching anchor events within 120 seconds, same source IP |
+| `100002` | SSH brute force | 10 | Frequency 4, timeframe 120 seconds, same source IP and username |
+| `100003` | Public-key failure | 6 | Parent 5716 and `Failed publickey` match |
+| `100004` | Password spraying | 10 | Frequency 5, timeframe 300 seconds, same source IP and different usernames |
+| `100005` | Successful login after suspicious failures | 14 | Successful authentication correlated with prior rule 100001, same source IP and username, within 300 seconds |
 
-Rule 100005 uses group-based failed-authentication correlation. It is not configured as a direct if_matched_sid=100001 dependency.
-Threshold behavior of rules 100001 and 100002
-Rule 100001 uses frequency=3 and timeframe=120.
+### Rule 100011 — internal correlation anchor
 
-Rule 100002 uses frequency=4 and timeframe=120, with same_srcip and same_user constraints. In the validated five-attempt sequence, the observed results were:
+Rule `100011` matches failed SSH authentication events based on
+parent rule `5760`.
 
-| Attempt | Result |
-|---:|---|
-| 1 | Default rule `5760` |
-| 2 | Default rule `5760` |
-| 3 | Custom rule `100001`, level 6 |
-| 4 | Default rule `5760` |
-| 5 | Custom rule `100002`, level 10 |
+It excludes the trusted source and uses `no_log`.
 
-This observed sequence is the reason the project documentation describes the custom brute-force alert on the fifth attempt. Do not change the threshold without repeating the relevant tests.
+The anchor provides a consistent source of authentication-failure
+events for rules `100001`, `100002` and `100004`.
 
-## 6. Response Layer
+It is not intended to create a separate visible alert for every
+failed authentication event.
 
-The Manager has two separate Active Response blocks in the project configuration reference:
-```text
-wazuh/configs/active-response.xml
-```
+### Rule 100001 — soft detection
+
+Rule `100001` detects three matching failed authentication events
+within 120 seconds from the same source IP.
+
+It provides an initial detection signal and is not configured
+for automatic firewall blocking.
+
+### Rule 100002 — brute force
+
+Rule `100002` uses:
+
+- `if_matched_sid`: `100011`
+- `frequency`: 4
+- `timeframe`: 120 seconds
+- `same_srcip`
+- `same_user`
+
+The observed five-attempt sequence triggers the custom brute-force
+alert on the fifth matching authentication failure.
+
+### Rule 100003 — public-key authentication failure
+
+Rule `100003` matches parent rule `5716` and the
+`Failed publickey` event.
+
+It identifies failed public-key authentication and does not
+automatically block the source IP.
+
+### Rule 100004 — password spraying
+
+Rule `100004` uses:
+
+- `if_matched_sid`: `100011`
+- `frequency`: 5
+- `timeframe`: 300 seconds
+- `same_srcip`
+- `different_user`
+
+It detects attempts against multiple usernames from one source IP.
+
+The live test uses five different usernames.
+
+### Rule 100005 — successful login after suspicious failures
+
+Rule `100005` requires a successful authentication event and
+correlation with an earlier rule `100001` event.
+
+Its conditions include:
+
+- `if_group`: `authentication_success`
+- `if_matched_sid`: `100001`
+- `frequency`: 2
+- `timeframe`: 300 seconds
+- `same_srcip`
+- `same_user`
+
+The two correlated events are the earlier soft-detection event
+and the subsequent successful authentication.
+
+The validated live scenario consists of three failed SSH attempts
+followed by a successful login.
+
+This is a high-severity detection of a potentially compromised
+authentication path. The firewall response limits subsequent
+communication from the source IP; it does not by itself prove
+that an existing SSH session has been terminated or that an
+account compromise has been fully remediated.
+
+## 6. Active Response layer
+
+The project configuration reference is:
+
+`wazuh/configs/active-response.xml`
+
+Active Response policy:
 
 | Trigger rule | Command | Location | Timeout |
 |---|---|---|---:|
 | `100002` | `firewall-drop` | `local` | 600 seconds |
+| `100004` | `firewall-drop` | `local` | 600 seconds |
 | `100005` | `firewall-drop` | `local` | 600 seconds |
 
-Both response blocks use a timeout of 600 seconds. local means that the response is executed on the endpoint associated with the triggering alert.
+`location=local` executes the response on the endpoint associated
+with the triggering event.
 
-Rules 100001, 100003, 100004 and 100010 do not trigger firewall-drop.
+The trusted administrative source is excluded from the relevant
+detection logic and is maintained in the applicable whitelist.
 
-The trusted source 192.168.122.1 is excluded from the relevant brute-force and password-spraying correlation and is listed in the Manager Active Response whitelist. The project file wazuh/configs/global-whitelist.xml is only a fragment to be merged into the existing <global> configuration section; it is not a replacement for that section.
-Live validation status
-- Rule 100002: live detection and firewall-drop BLOCK/DELETE have been demonstrated in the lab.
-- Rule 100005: the operator confirmed the live level-14 alert, firewall BLOCK, automatic DELETE after the configured 600-second timeout, and restored SSH access from Kali.
-The evidence register lists the screenshots associated with these scenarios. The complete automated regression suite is a separate validation requirement and must not be marked as passed until it has actually completed.
+The whitelist fragment is:
 
-## 7. Validation Architecture
+`wazuh/configs/global-whitelist.xml`
 
-The project uses multiple validation layers:
-1. XML parsing and Wazuh Manager configuration validation.
-2. Individual synthetic event tests with wazuh-logtest.
-3. Fast positive, negative and boundary regression cases (17 cases).
-4. Slow time-window regression cases (6 cases).
-5. Live SSH tests from the Kali test host.
-6. Active Response and firewall-state verification on my-agent.
-wazuh-logtest verifies rule matching against supplied events. It does not establish a live SSH connection, execute Active Response or prove a firewall block.
+It must be merged into the existing Manager global configuration;
+it is not a replacement for the complete global configuration.
 
-## 8. Related Project Files
+### Response sequence
 
-Detection rules: `wazuh/rules/ssh_brute_force_rules.xml`
-Active Response reference: `wazuh/configs/active-response.xml`
-Whitelist fragment: `wazuh/configs/global-whitelist.xml`
-Regression runner: `tests/regression/test_ssh_rules.py`
-Expected results: `tests/regression/expected-results.md`
-Test report: `reports/test-results.md`
-Evidence register: `evidence/README.md`
+1. A response-enabled rule generates an alert.
+2. Manager initiates the Active Response.
+3. Agent executes `firewall-drop` with the source IP.
+4. The firewall installs the DROP rule.
+5. New connections from the source are blocked.
+6. The configured timeout expires.
+7. Active Response executes `delete`.
+8. Firewall rules are removed.
+9. Connectivity is restored.
+
+The configured timeout for all three Project 01 response rules
+is 600 seconds.
+
+Rules `100001`, `100003`, `100010` and `100011` do not trigger
+automatic firewall blocking.
+
+## 7. Validation architecture
+
+The project uses the following validation layers:
+
+1. XML syntax and Wazuh Manager configuration validation.
+2. Individual synthetic-event testing with `wazuh-logtest`.
+3. Fast positive, negative and boundary regression tests.
+4. Selected slow time-window regression tests.
+5. Live SSH tests from Kali.
+6. Manager alert and Agent Active Response validation.
+7. Actual firewall DROP verification.
+8. Connection-blocking verification.
+9. Automatic `delete` and recovery verification.
+
+Synthetic `wazuh-logtest` testing validates rule matching. It does
+not independently prove network blocking or Active Response execution.
+
+## 8. Accepted validation results
+
+| Validation | Result |
+|---|---|
+| Fast regression | 17/17 PASS |
+| Selected slow regression | 5/5 PASS |
+| Additional boundary case | Excluded from accepted scope |
+| Focused rule 100005 tests | 4/4 PASS |
+| `wazuh-analysisd -t` | PASS |
+| Live detection rules | 100001, 100002, 100003, 100004, 100005, 100010 |
+| Live Active Response | 100002, 100004, 100005 |
+
+## 9. Related project files
+
+- Detection rules: `wazuh/rules/ssh_brute_force_rules.xml`
+- Active Response: `wazuh/configs/active-response.xml`
+- Whitelist fragment: `wazuh/configs/global-whitelist.xml`
+- Regression runner: `tests/regression/test_ssh_rules.py`
+- Expected results: `tests/regression/expected-results.md`
+- Test report: `reports/test-results.md`
+- Evidence register: `evidence/README.md`
+
+## 10. Project status
+
+**DONE — accepted validation scope, 2026-12-06.**
+
+The project documents the validated detection, correlation,
+response and recovery scenarios. The additional excluded boundary
+case is not counted as a passing test.

@@ -1,16 +1,43 @@
 PROJECT 01 — SSH BRUTE FORCE DETECTION
-Validation date: 2026-12-05
+
+Historical validation package date: 2026-12-05
+Final project validation status: 2026-12-06
 Wazuh: 4.14.10-1
 
-Accepted evidence:
+ACCEPTED REGRESSION RESULTS
+
 Fast regression: 17/17 PASS
 Selected slow regression: 5/5 PASS
-Focused 100005 scenarios: 4/4 PASS
+Focused rule 100005 scenarios: 4/4 PASS
 Wazuh analysisd validation: PASS
 
 Accepted regression scope: 22 selected cases.
-No passing result is claimed for excluded cases.
 
-Project status: IN PROGRESS.
-Fresh live Active Response cycles 100002 and 100005
-remain to be confirmed.
+One additional boundary case is excluded from the accepted
+regression scope and is not counted as passed.
+
+LIVE DETECTION
+
+Rules 100001, 100002, 100003, 100004, 100005 and 100010
+have been validated in the lab.
+
+ACTIVE RESPONSE
+
+Rules 100002, 100004 and 100005 use firewall-drop,
+location=local and a timeout of 600 seconds.
+
+The validated operational path includes:
+
+- Manager alert.
+- Active Response add.
+- Actual firewall DROP.
+- Blocked new TCP/22 connection.
+- Automatic Active Response delete.
+- Firewall rule removal.
+- Restored TCP/22 and SSH access.
+
+The 5 December files in this directory are historical snapshots.
+Later operational validation and the final accepted project
+status are recorded in reports/test-results.md.
+
+Project status: DONE — accepted validation scope.
