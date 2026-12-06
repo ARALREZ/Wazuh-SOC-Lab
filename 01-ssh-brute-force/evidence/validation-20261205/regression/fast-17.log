@@ -1,0 +1,39 @@
+[PASS] Two failed logins
+    #1:100011/L1, #2:100011/L1
+[PASS] Three failed logins
+    #1:100011/L1, #2:100011/L1, #3:100001/L6
+[PASS] Five failed logins
+    #1:100011/L1, #2:100011/L1, #3:100001/L6, #4:100011/L1, #5:100002/L10
+[PASS] Five failures followed by successful login
+    #1:100011/L1, #2:100011/L1, #3:100001/L6, #4:100011/L1, #5:100002/L10, #6:100005/L14
+[PASS] Ten failed logins
+    #1:100011/L1, #2:100011/L1, #3:100001/L6, #4:100011/L1, #5:100002/L10, #6:100011/L1, #7:100011/L1, #8:100001/L6, #9:100011/L1, #10:100002/L10
+[PASS] Three failures followed by success
+    #1:100011/L1, #2:100011/L1, #3:100001/L6, #4:100005/L14
+[PASS] Eight failures followed by success
+    #1:100011/L1, #2:100011/L1, #3:100001/L6, #4:100011/L1, #5:100002/L10, #6:100011/L1, #7:100011/L1, #8:100001/L6, #9:100005/L14
+[PASS] Success by different user
+    #1:100011/L1, #2:100011/L1, #3:100001/L6, #4:5715/L3
+[PASS] Success from different IP
+    #1:100011/L1, #2:100011/L1, #3:100001/L6, #4:5715/L3
+[PASS] Mixed users from same IP
+    #1:100011/L1, #2:100011/L1, #3:100001/L6
+[PASS] Mixed source IP addresses
+    #1:100011/L1, #2:100011/L1, #3:100011/L1
+[PASS] Trusted administrator
+    #1:100010/L3, #2:100010/L3, #3:100010/L3
+[PASS] Normal successful login
+    #1:5715/L3
+[PASS] Public key failure
+    #1:100003/L6
+[PASS] Two failures boundary
+    #1:100011/L1, #2:100011/L1
+[PASS] Four failures boundary
+    #1:100011/L1, #2:100011/L1, #3:100001/L6, #4:100011/L1
+[PASS] Success after only two failures
+    #1:100011/L1, #2:100011/L1, #3:5715/L3
+
+===== REGRESSION SUMMARY =====
+Total:  17
+PASS:   17
+FAIL:   0

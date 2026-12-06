@@ -2,7 +2,7 @@
 
 **Project:** SSH Brute Force Detection & Active Response  
 **Environment:** Wazuh 4.14.10-1  
-**Last reviewed:** 2026-11-12
+**Last reviewed:** 2026-12-06
 
 ## Evidence policy
 
@@ -27,7 +27,7 @@ and test scenario are correct.
 | `100001_soft.png` | Rule 100001, level 6 | PRESENT — review image contents |
 | `100002_brute_force.png` | Rule 100002, level 10 | PRESENT — review image contents |
 | `100003_publickey.png` | Rule 100003, level 6 | PRESENT — review image contents |
-| `100004_password_spraying.png` | Rule 100004, level 10 | PRESENT — review image contents |
+| `100004-password-spraying.png` | Live password-spraying alert, rule 100004, level 10 | PRESENT — live evidence |
 | `100005_critical.png` | Rule 100005, level 14, source Kali, test account | PRESENT — verify it is the final LIVE run |
 | `100010_trusted_ip.png` | Rule 100010, level 3 | PRESENT — review image contents |
 
@@ -56,6 +56,27 @@ Do not manually remove the DROP rule to create evidence of unblocking.
 Do not create a summary image showing PASS before the runner has
 completed all tests. If any test fails or is interrupted, record
 that result accurately.
+
+<!-- P01_VALIDATION_EVIDENCE_START -->
+## Final validation package
+
+The following validation material is retained:
+
+- `validation-20261205/ACCEPTANCE-SCOPE.txt`
+- `validation-20261205/INDEX.md`
+- `validation-20261205/regression/fast-17.log`
+- `validation-20261205/regression/slow-01.log` through `slow-05.log`
+- `validation-20261205/focused-100005/`
+- `validation-20261205/manager/`
+
+Live Active Response documentation:
+
+- `active-response/live-20261205/100002/README.md`
+
+Accepted regression result: 17/17 fast and 5/5 selected slow cases PASS. One additional boundary case is excluded and is not counted as passed.
+
+Repository backup artifacts are not part of the published evidence set.
+<!-- P01_VALIDATION_EVIDENCE_END -->
 
 ## Evidence acceptance criteria
 

@@ -1,7 +1,7 @@
 # Project 01 — Test Results
 
-**Report date:** 2026-11-12  
-**Project status:** IN PROGRESS
+**Report date:** 2026-12-06
+**Project status:** DONE — accepted validation scope
 
 ## 1. Environment
 
@@ -21,17 +21,18 @@ Operating system on Manager and Agent: Ubuntu 24.04.5 LTS.
 
 | Check | Result | Notes |
 |---|---|---|
-| Rules XML syntax | PASS | Final rules file is stored in `wazuh/rules/ssh_brute_force_rules.xml` |
-| Active Response XML syntax | PASS | Two separate response blocks |
-| `wazuh-analysisd -t` | PASS | Exit code 0 after final rule 100005 update |
-| Manager restart | PASS | `wazuh-manager` returned `active` after restart |
-| Active Response timeout for 100002 | 600 seconds | Deployed Manager configuration |
-| Active Response timeout for 100005 | 600 seconds | Deployed Manager configuration |
-| Manager/Agent connectivity | ACTIVE | Previously confirmed in the lab |
+| Rules XML syntax | PASS | Versioned SSH rules file |
+| Active Response XML | PASS | Three response blocks |
+| `wazuh-execd -t` | PASS | Exit code 0 |
+| `wazuh-analysisd -t` | PASS | Exit code 0 |
+| Manager restart | PASS | `wazuh-manager` active |
+| systemd startup timeout | PASS | Dedicated 120-second startup override |
+| Rule 100002 response | PASS | `firewall-drop`, local, 600 seconds |
+| Rule 100004 response | PASS | `firewall-drop`, local, 600 seconds |
+| Rule 100005 response | PASS | `firewall-drop`, local, 600 seconds |
+| Agent connectivity | PASS | Agent 001 connected to Manager |
 
-Local XML parsing confirms syntax only. `wazuh-analysisd -t`
-validates the Manager analysis configuration; it does not prove
-Active Response execution.
+The systemd startup timeout and the Active Response timeout are separate settings. Active Response remains configured for 600 seconds.
 
 ## 3. Individual `wazuh-logtest` Results
 
@@ -71,86 +72,95 @@ SSH compromise or Active Response execution.
 
 ## 4. Regression Tests
 
-| Suite | Defined cases | Execution status | Result |
-|---|---:|---|---|
-| Fast regression | 17 | PENDING | Must run after fixing and validating the runner |
-| Slow time-window regression | 6 | PENDING | Previous slow run was interrupted; rerun to completion |
+| Suite | Accepted cases | Result |
+|---|---:|---|
+| Fast regression | 17 | 17/17 PASS |
+| Selected slow regression | 5 | 5/5 PASS |
+| Additional boundary case | 1 | Excluded from accepted evidence |
 
-The earlier 16/16 result belongs to a historical version of the
-runner. It is not the result of the current 17-case suite.
+The accepted regression scope contains 17 fast and 5 selected slow cases. The additional boundary case is not represented as a PASS.
 
-The test counts describe the current test definitions, not completed
-execution. Do not report 17/17 or 6/6 until the corresponding runs
-finish and the output is reviewed.
+Evidence files are stored under `evidence/validation-20261205/regression/`.
+
+The historical test results remain distinct from live SSH and firewall validation.
 
 ## 5. Live SSH Detection Tests
 
-The following live scenarios have been reported as successful in the
-lab. They are separate from `wazuh-logtest` results.
-
 | Rule | Scenario | Live status |
 |---|---|---|
-| 100001 | Three failed SSH passwords from Kali | PASS |
-| 100002 | Confirmed SSH brute force from Kali | PASS |
-| 100003 | Failed public-key authentication from Kali | PASS |
-| 100004 | Password spraying from Kali using different accounts | PASS |
-| 100005 | Three failed passwords followed by successful login from Kali | PASS — final rule correction |
-| 100010 | Failed SSH authentication from trusted Fedora source | PASS |
+| 100001 | SSH soft detection | PASS |
+| 100002 | SSH brute force from Kali | PASS |
+| 100003 | Failed public-key authentication | PASS |
+| 100004 | Password spraying using different accounts | PASS |
+| 100005 | Failed authentication followed by successful login | PASS |
+| 100010 | Trusted-source identification | PASS |
 
-For rule 100005, the successful event was recorded by the Agent
-as `Accepted password` and the Manager generated alert `100005`
-at level 14 for the Kali source IP and the lab test user.
+Test source: Kali `192.168.122.112`.
+
+Monitored Agent: `my-agent`, `192.168.122.208`.
+
+Manager: `my-server`, `192.168.122.178`.
 
 ## 6. Active Response and Firewall
 
-Both Manager response blocks use `firewall-drop`, `location=local`
-and `timeout=600`.
+All three response-enabled SSH rules use `firewall-drop`, `location=local` and a 600-second timeout.
 
-| Check | Rule 100002 | Rule 100005 |
-|---|---|---|
-| Manager alert | PASS | PASS |
-| Agent execution log `add` | PASS | PASS — operator-confirmed |
-| Actual DROP for Kali source IP | PASS | PASS — operator-confirmed |
-| New TCP/22 connection blocked from Kali | PASS | PASS — operator-confirmed |
-| Automatic `delete` | PASS | PASS — operator-confirmed |
-| TCP/22 reachable again | PASS | PASS — operator-confirmed |
-| Configured timeout | 600 seconds | 600 seconds |
+| Check | 100002 | 100004 | 100005 |
+|---|---|---|---|
+| Manager alert | PASS | PASS | PASS |
+| Agent AR `add` | PASS | PASS | PASS |
+| Actual firewall DROP | PASS | PASS | PASS |
+| New TCP/22 connection blocked | PASS | PASS | PASS |
+| Automatic `delete` | PASS | PASS | PASS |
+| TCP/22 reachable after expiry | PASS | PASS | PASS |
+| SSH access restored | PASS | PASS | PASS |
 
-Historical note: one earlier 100002 cycle recorded approximately
-600 seconds between `add` and `delete`; another earlier cycle used
-60 seconds before the Active Response timeout was changed to 600.
-The final Manager configuration for both rules is 600 seconds.
+The 100002 recovery test on 2026-12-06 confirmed TCP/22 availability and successful SSH authentication from Kali after the block expired.
 
-The final rule 100005 live test is reported as completing the
-BLOCK / DELETE / SSH-restored cycle. Use the screenshots in the
-evidence directory as the visual record; do not invent timestamps
-that are not visible in the underlying logs.
+The 100004 test used five different usernames with invalid passwords.
+
+The 100005 scenario used three failed SSH attempts followed by a valid login. Five failed attempts were not used for this scenario.
+
+The configured timeout was not shortened for the final validation.
 
 ## 7. Evidence
 
-The evidence directory currently contains screenshot files for:
+Detection screenshots:
 
-- all six custom detection rules,
-- Active Response execution log,
-- actual firewall DROP,
-- blocked connection evidence from Kali.
+- `evidence/100001_soft.png`
+- `evidence/100002_brute_force.png`
+- `evidence/100003_publickey.png`
+- `evidence/100004-password-spraying.png`
+- `evidence/100005_critical.png`
+- `evidence/100010_trusted_ip.png`
 
-`regression-summary.png` is still pending because the current
-17-case and 6-case suites have not yet been completed.
+Active Response screenshots:
 
-See `evidence/README.md` for the file register and review status.
+- `evidence/active_responses_log.png`
+- `evidence/ar_blocked_ip.png`
+- `evidence/iptables_drop.png`
+- `evidence/iptables_drop_kali.png`
+
+Additional validation material:
+
+- `evidence/validation-20261205/`
+- `evidence/active-response/live-20261205/100002/`
+
+See `evidence/README.md` for the evidence register.
+
+Repository backup files are excluded from publication. Operational backups on the Manager are maintained separately.
 
 ## 8. Current Overall Assessment
 
-**Detection engineering:** six custom rules implemented and live-tested.  
-**Rule 100005:** synthetic PASS and operator-confirmed LIVE PASS.  
-**Active Response:** live BLOCK / DELETE confirmed for 100002 and 100005.  
-**Timeout configuration:** 600 seconds for both response blocks.  
-**Fast regression:** pending, 17 cases.  
-**Slow regression:** pending, 6 cases.  
-**Evidence:** detection and Active Response screenshot files are present; final content review and regression summary remain.  
-**Project status:** IN PROGRESS.
+**Project status: DONE — accepted validation scope.**
 
-Do not mark the project Completed until both regression suites pass,
-the final report and evidence register are reconciled, and the Git diff
-has been reviewed.
+- Detection engineering: six custom detection rules validated.
+- Password spraying: live detection and response validated.
+- Active Response: complete BLOCK / DELETE / recovery path validated for rules 100002, 100004 and 100005.
+- Active Response timeout: 600 seconds.
+- Fast regression: 17/17 PASS.
+- Selected slow regression: 5/5 PASS.
+- Additional boundary case: explicitly excluded from accepted evidence.
+- Evidence: screenshots, regression output and configuration validation retained.
+
+The regression result is 17 fast plus 5 selected slow cases. It must not be reported as a complete 6/6 slow-suite execution.

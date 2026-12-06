@@ -1,0 +1,27 @@
+220-  <active-response>
+221-    <disabled>no</disabled>
+222-    <command>firewall-drop</command>
+223-    <location>local</location>
+224:    <rules_id>100002</rules_id>
+225:    <timeout>600</timeout>
+226-  </active-response>
+227-
+228-  <!-- Project 01: Successful Login After Brute Force -->
+229-  <active-response>
+230-    <disabled>no</disabled>
+231-    <command>firewall-drop</command>
+232-    <location>local</location>
+233:    <rules_id>100005</rules_id>
+234:    <timeout>600</timeout>
+235-  </active-response>
+236-
+237-<!-- Project 02: Web Attack Correlation -->
+238-  <active-response>
+239-    <disabled>no</disabled>
+240-    <command>firewall-drop</command>
+241-    <location>local</location>
+242-    <rules_id>100026,100027</rules_id>
+243-    <timeout>60</timeout>
+244-  </active-response>
+245-
+246-

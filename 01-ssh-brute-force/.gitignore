@@ -3,3 +3,6 @@ __pycache__/
 .pytest_cache/
 *.swp
 *.tmp
+*.bak
+*.backup
+backups/

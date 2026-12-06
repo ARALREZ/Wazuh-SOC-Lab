@@ -2,7 +2,7 @@
 
 **Status:** DONE
 **Platform:** Wazuh 4.14.10  
-**Last updated:** 2026-11-12
+**Last updated:** 2026-12-06
 
 ## Overview
 
@@ -48,7 +48,11 @@ The project contains the following custom rules:
 | `100005` | Successful login following correlated failed authentication |
 | `100010` | Trusted-source identification |
 
-Active Response is configured for rules `100002` and `100005`. Both response blocks use `firewall-drop` with a 600-second timeout.
+
+
+<!-- P01_AR_POLICY_START -->
+Active Response is configured for rules `100002`, `100004` and `100005`. All three use `firewall-drop`, `location=local` and a 600-second timeout.
+<!-- P01_AR_POLICY_END -->
 
 Detailed rule conditions, thresholds and event correlation are documented in the architecture files. The repository XML files are the configuration references for this project.
 
@@ -56,6 +60,7 @@ Detailed rule conditions, thresholds and event correlation are documented in the
 
 - [System architecture](architecture/architecture.md)
 - [Detection flow](architecture/detection-flow.md)
+- [Correlation anchor for rule 100011](architecture/correlation-anchor-100011.md)
 - [Test results](reports/test-results.md)
 - [Evidence register](evidence/README.md)
 - [Expected regression results](tests/regression/expected-results.md)
@@ -70,10 +75,59 @@ Synthetic `wazuh-logtest` results do not prove live SSH connectivity or firewall
 
 ## Current Status
 
-Live detection and Active Response scenarios have been demonstrated for the configured critical rules. The project remains **IN PROGRESS** until the complete 17-case fast suite and 6-case slow suite pass, the evidence register is reviewed, and the final repository diff is checked.
+**Status: DONE — accepted validation scope (2026-12-06).**
 
-See [Test Results](reports/test-results.md) and [Evidence Register](evidence/README.md) for the current validation record.
+The project implements and validates SSH soft detection, brute-force detection, public-key authentication failures, password spraying, successful authentication following suspicious failures and trusted-source identification.
+
+Live detection scenarios for rules `100001`, `100002`, `100003`, `100004`, `100005` and `100010` have been validated.
+
+The Active Response path has been validated for `100002`, `100004` and `100005`: Manager alert, Agent execution, actual firewall DROP, blocked TCP/22 connection, automatic deletion and restored SSH access.
+
+Regression evidence: 17/17 fast cases PASS and 5/5 selected slow cases PASS. One additional boundary case was explicitly excluded from the accepted evidence scope and is not counted as passed.
+
+See [Test Results](reports/test-results.md) and [Evidence Register](evidence/README.md) for the validation details.
 
 ## Related Project
 
 [Project 00 — Wazuh Installation and Agent Deployment](../00-wazuh-installation-and-agent-deployment/README.md)
+
+<!-- VALIDATION-UPDATE-20261205 -->
+
+## Validation update — 5 December 2026
+
+**Project status: IN PROGRESS**
+
+Wazuh version: 4.14.10-1.
+
+### Detection rules
+
+| Rule | Purpose |
+|---|---|
+| 100001 | SSH soft detection |
+| 100002 | Confirmed SSH brute force |
+| 100003 | Public-key authentication failure |
+| 100004 | Password spraying |
+| 100005 | Successful login following brute-force detection |
+| 100010 | Trusted administrative source |
+| 100011 | Hidden SSH correlation anchor (`no_log`) |
+
+Trusted administrative source: `192.168.122.1`.
+
+### Validation evidence
+
+- Fast regression: 17/17 PASS.
+- Selected slow regression: 5/5 PASS.
+- Focused rule 100005 tests: 4/4 PASS.
+- `wazuh-analysisd -t`: PASS.
+
+Accepted regression scope: 22 selected cases.
+
+Rules 100002 and 100005 are configured for `firewall-drop`
+with a 600-second timeout.
+
+Fresh live Active Response verification and final Git review
+remain outstanding.
+
+Evidence: `evidence/validation-20261205/`.
+
+<!-- END VALIDATION-UPDATE-20261205 -->

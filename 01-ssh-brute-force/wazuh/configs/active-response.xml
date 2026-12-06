@@ -19,4 +19,12 @@
     <timeout>600</timeout>
   </active-response>
 
+<active-response>
+  <disabled>no</disabled>
+  <command>firewall-drop</command>
+  <location>local</location>
+  <rules_id>100004</rules_id>
+  <timeout>600</timeout>
+</active-response>
+
 </ossec_config>

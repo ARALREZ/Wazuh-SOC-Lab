@@ -1,0 +1,16 @@
+PROJECT 01 — SSH BRUTE FORCE DETECTION
+Validation date: 2026-12-05
+Wazuh: 4.14.10-1
+
+Accepted evidence:
+Fast regression: 17/17 PASS
+Selected slow regression: 5/5 PASS
+Focused 100005 scenarios: 4/4 PASS
+Wazuh analysisd validation: PASS
+
+Accepted regression scope: 22 selected cases.
+No passing result is claimed for excluded cases.
+
+Project status: IN PROGRESS.
+Fresh live Active Response cycles 100002 and 100005
+remain to be confirmed.
