@@ -78,7 +78,7 @@
     <group>web_scanner,web_correlation,reconnaissance,</group>
   </rule>
 
-  <!-- 100026: Multiple web attacks - 3 events / 180 seconds -->
+  <!-- 100026: Multiple web attacks - frequency=4 / 180 seconds -->
   <rule id="100026" level="12" frequency="4" timeframe="180">
     <if_matched_group>web_attack_high</if_matched_group>
     <same_srcip />
