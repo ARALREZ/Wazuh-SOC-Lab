@@ -1,0 +1,8 @@
+# Project 06 reference configuration for the current my-agent VM.
+# This is an example, not proof that the live Agent file has been changed.
+# Re-discover the interface with `ip route get <test-source>` on each host.
+
+[zeek]
+type=standalone
+host=localhost
+interface=enp1s0

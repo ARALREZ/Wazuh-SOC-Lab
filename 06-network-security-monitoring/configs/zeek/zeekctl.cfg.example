@@ -1,0 +1,6 @@
+# Project 06 ZeekControl mail settings.
+# Merge these values into the existing /opt/zeek/etc/zeekctl.cfg.
+# They are disabled because this lab did not install a mail transport agent.
+
+MailConnectionSummary = 0
+MailHostUpDown = 0

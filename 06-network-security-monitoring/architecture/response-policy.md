@@ -1,33 +1,46 @@
 # Project 06 — Response Policy
 
-## 1. Current policy
+## Default behaviour
 
-Status: **PLANNED — response disabled**. No response command, Wazuh Active Response block or external automation is authorised by this template.
+Detection and alerting only.
 
-## 2. Domain-specific response boundary
+## Containment
 
-Start with alerting and analyst enrichment. A temporary source block may be considered only for a high-confidence, allow-listed lab indicator with bounded expiry and tested unblocking. Never automatically block internal infrastructure, DNS resolvers, management systems or broad address ranges.
+Use the existing Wazuh firewall-drop command.
 
-## 3. Response tiers
+Do not develop a custom quarantine executable.
 
-| Tier | Behaviour | Acceptance requirement |
-|---|---|---|
-| 0 — Detect | Alert, enrich and preserve evidence; no state change | Required default during initial implementation |
-| 1 — Guarded lab automation | Narrow, reversible action against an allow-listed test object | Strict validation, idempotency, audit and tested rollback |
-| 2 — Approval-gated containment | Prepare a proposed disruptive action for an analyst | Explicit approval, least privilege and recovery plan |
-| 3 — Recovery | Restore the previous known-good state | Independent recovery test and evidence |
+## Trigger requirements
 
-## 4. Mandatory safeguards
+- A dedicated Project 06 rule.
+- High-confidence correlated activity.
+- Validated source IP.
+- Exclusion of trusted and management addresses.
+- Verified compatibility with firewall-drop input.
 
-- Validate the triggering rule ID and complete input schema.
-- Use immutable allow-lists for accounts, hosts, addresses, workloads, resources or artifacts.
-- Reject malformed, stale, duplicated, replayed and out-of-scope events.
-- Apply least privilege; do not execute arbitrary shell content from alert fields.
-- Make stateful actions idempotent and define add/delete or equivalent recovery semantics.
-- Write structured audit records with timestamp, test/case ID, target, action and result.
-- Test positive, negative, boundary, failure and recovery paths.
-- Keep production-impacting actions approval-gated.
+## Execution
 
-## 5. Prohibited until separately accepted
+- Location: local Agent.
+- Command: firewall-drop.
+- Initial test timeout: 120 seconds.
+- Trigger: proposed rule 100069, subject to acceptance.
 
-No broad firewall changes, arbitrary account changes, destructive file actions, production workload termination, cloud IAM mutation or production release operations may be enabled from this template.
+## Validation
+
+1. Manager alert.
+2. Active Response ADD.
+3. Actual firewall DROP.
+4. Failed connection from Kali.
+5. Automatic DELETE.
+6. DROP removal.
+7. Successful connection after expiry.
+
+## Safety
+
+Never block the Manager, Agent, VM gateway or trusted
+administration workstation.
+
+Never flush the firewall.
+
+No response is enabled before the complete negative,
+boundary and recovery validation.

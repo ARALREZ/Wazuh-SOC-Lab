@@ -1,0 +1,5 @@
+# Project 06 Zeek JSON logging fragment.
+# Merge this line into the existing /opt/zeek/share/zeek/site/local.zeek.
+# Do NOT replace the complete packaged local.zeek with this fragment.
+
+@load policy/tuning/json-logs
