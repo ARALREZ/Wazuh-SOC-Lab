@@ -1,70 +1,109 @@
 # Project 06 — Network Security Monitoring and Intrusion Detection
 
-**Status:** PLANNED — implementation and live validation have not started.  
-**Reserved Wazuh Rule IDs:** `100070–100079`  
-**Domain:** Network telemetry, intrusion detection and network threat hunting
+**Status:** IN PROGRESS  
+**Implementation progress estimate:** 74% (engineering checkpoint; not a completion score)  
+**Rule ID ownership:** `100062–100069`  
+**Last evidence checkpoint:** 2026-12-15
 
 ## 1. Objective
 
-Detect suspicious network behaviour by analysing protocol metadata and network security alerts. The project focuses on scanning, unusual connections, DNS anomalies, suspicious HTTP/TLS patterns and indicators associated with command-and-control or lateral movement.
+Build a network-monitoring pipeline that collects Zeek protocol metadata and Suricata IDS alerts, forwards structured events through Wazuh Agent 001, parses them on the Wazuh Manager, and produces narrowly scoped detections for network reconnaissance and suspicious SSH activity.
 
-## 2. Scope and detection scenarios
+Project 06 is network-side monitoring. It does not replace Project 01 SSH authentication detection, Project 02 application-layer request detection, or Project 05 malware analysis. An IDS signature is an indicator, not proof of compromise.
 
-- Port/service reconnaissance patterns and repeated connection attempts.
-- DNS anomalies, unusual query volume and suspicious domain indicators.
-- Suspicious HTTP methods, URI patterns and unusual user-agent behaviour.
-- TLS certificate, SNI and connection metadata anomalies.
-- Suricata signature alerts correlated with Zeek connection and protocol metadata.
-- Repeated or multi-stage activity grouped by a validated source/destination pair.
+## 2. Lab topology and pinned components
 
-## 3. Telemetry and technology
+| Component | Role | Address / identity | Recorded version or state |
+|---|---|---|---|
+| `my-server` | Wazuh Manager, Indexer, Dashboard | `192.168.122.178` | Wazuh `4.14.10-1` |
+| `my-agent` | Sensor endpoint and Wazuh Agent | `192.168.122.208`, Agent `001` | Ubuntu 24.04.5; Wazuh Agent `4.14.10-1` |
+| `kali` | Authorised test source | `192.168.122.112` | Controlled lab traffic |
+| VM gateway / trusted source | Infrastructure and resolver | `192.168.122.1` | Must never be automatically blocked |
+| Zeek | Protocol metadata | `my-agent`, interface `enp1s0` | Zeek `9.0.2` |
+| Suricata | Network IDS | `my-agent`, interface `enp1s0` | Suricata `8.0.8` |
 
-Zeek, Suricata, DNS, HTTP, TLS, connection metadata and Wazuh Agent/Manager telemetry.
+The Wazuh Agent reads Zeek JSON logs from `/opt/zeek/logs/current/{conn,dns,http,ssl}.log` and Suricata EVE JSON from `/var/log/suricata/eve.json`. These are separate sources and their events must not be treated as independent signals without validating the flow and time relationship.
 
-The exact source products, fields and collection method must be pinned in `architecture/architecture.md` before implementation. Do not assume a log source is available until a live sample has been captured and its schema reviewed.
+## 3. Telemetry and parsing
 
-## 4. Scope boundaries
+### Zeek
 
-Project 06 analyses network-side telemetry. It does not replace Project 01 SSH authentication detection, Project 02 application request-pattern detection, or Project 05 file-based malware analysis. Do not equate an IDS signature with proof of compromise.
+Zeek is running in standalone mode on `enp1s0`. The current log set includes `conn.log`, `dns.log`, `http.log` and `ssl.log`. Wazuh Agent collection is configured for those four files. JSON field extraction has been verified with `wazuh-logtest`; fields include the dotted Zeek keys such as `id.orig_h`, `id.resp_h`, `id.orig_p` and `id.resp_p`.
 
-## 5. Wazuh integration
+A prior controlled HTTP marker (`P06-ZEEK-MANAGER-HTTP-20261215-01`) was observed in Zeek HTTP telemetry, and Manager-side archive samples contained Zeek connection, DNS and HTTP records. The latest HTTP 404 canary is not accepted as a Zeek-to-Manager pass because its concurrent packet capture failed to start.
 
-- Domain-native configuration and sample data belong under `configs/`.
-- Wazuh integration fragments belong under `wazuh/configs/`.
-- Custom decoders belong under `wazuh/decoders/` only when the built-in decoders are insufficient.
-- Custom rules belong under `wazuh/rules/` and must use only this project's reserved ID range `100070–100079`.
-- Do not replace a complete Manager or Agent `ossec.conf` with a project fragment.
+The installed factory Zeek rules expect a `bro_engine` schema which is not present in the current Zeek JSON records. Factory files are not modified; custom rules must use the fields actually emitted by the installed Zeek version.
 
-## 6. Automated response and recovery
+### Suricata
 
-Start with alerting and analyst enrichment. A temporary source block may be considered only for a high-confidence, allow-listed lab indicator with bounded expiry and tested unblocking. Never automatically block internal infrastructure, DNS resolvers, management systems or broad address ranges.
+Suricata writes structured events to `/var/log/suricata/eve.json`. Wazuh's JSON decoder extracts fields and the built-in rule `86601` provides the generic Suricata-alert parent used by the current custom rules.
 
-No Active Response or external automation is enabled in the planned project. Define a response contract, dry-run, allow-list, audit trail and recovery procedure before any live action.
+Local Suricata SSH signatures:
 
-## 7. Validation requirements
+| SID | Purpose | Use in P06 |
+|---:|---|---|
+| `1001001` | SSH SYN burst threshold | Parent signal for Wazuh `100062` |
+| `1001004` | High-rate SSH connection threshold | Parent signal for Wazuh `100064` |
+| `2001219` | ET Potential SSH Scan | Parent signal for Wazuh `100063` |
+| `2200121` | `SURICATA Ethertype unknown` | Excluded from P06 detections; extremely noisy and lacks usable source/destination IP fields in the reviewed sample |
 
-1. Validate source configuration and Wazuh syntax.
-2. Add positive, negative and boundary fixtures for each detection.
-3. Run regression tests and retain the complete command output and exit code.
-4. Verify live telemetry at the source and Wazuh Manager; distinguish this from synthetic `wazuh-logtest` evidence.
-5. Test response in dry-run first; run a controlled lab response only after safety review.
-6. Verify rollback/recovery and reconcile README, STATUS, report and evidence register.
+EVE JSON was validated from a sampled export. Historical leading-NUL records were handled in the read-only sample extraction; the original EVE log was not rewritten. Do not globally suppress SID `2200121` as a shortcut.
 
-## 8. Repository contents
+## 4. Wazuh custom rule registry
 
-- `architecture/` — architecture, event flow and response policy.
-- `configs/` — source-tool or domain-native configuration.
-- `wazuh/` — Wazuh configuration fragments, decoders and rules.
-- `scripts/` — collectors, parsers, test drivers and optional response tools.
-- `tests/` — positive, negative, boundary and regression cases.
-- `evidence/` — sanitised evidence and its register.
-- `reports/` — test results and investigation reports.
+P06 owns only `100062–100069`. P05 retains `100050–100061`. Do not reuse P05 IDs and do not change factory rules.
 
-## 9. Current status
+| Rule ID | State | Detection contract |
+|---:|---|---|
+| `100062` | Installed; synthetic and live PASS | Suricata SID `1001001`, TCP destination port 22, with trusted infrastructure source exclusions; level 7 |
+| `100063` | Installed; synthetic and live PASS | Suricata SID `2001219`, TCP destination port 22, excluding trusted infrastructure; level 5 |
+| `100064` | Installed; synthetic and live PASS | Suricata SID `1001004`, TCP destination port 22, excluding trusted infrastructure; level 6 |
+| `100065–100068` | Reserved | Future alert-only protocol detections/correlation; not claimed as implemented |
+| `100069` | Reserved candidate | Possible high-confidence response trigger only after all safety and recovery gates pass; not enabled |
 
-This project is **PLANNED**. No detections, test passes, live events or automated responses are claimed. Update `STATUS.md` only after retaining evidence from the corresponding activity.
+Rule `100064` describes high-rate SSH connection activity. It is not proof of successful or failed SSH authentication and must not be labelled an authentication brute-force detection.
 
-## 10. Related projects
+The live test for `100063` and `100064` observed both alerts on the same Suricata `flow_id`. They are two signatures on one observed flow, not two independent telemetry sources. Any future correlation rule must account for this to avoid duplicate escalation.
 
-- [Project 00 — Wazuh Installation and Agent Deployment](../00-wazuh-installation-and-agent-deployment/README.md)
-- [Repository overview](../README.md)
+## 5. DNS false-positive finding
+
+The generic factory rule `1002` can match Zeek DNS JSON where `rcode_name=NOERROR`, because the string contains the substring `ERROR` used by the factory bad-word expression. This behaviour was reproduced with `wazuh-logtest` against synthetic and previously archived Zeek DNS input.
+
+A live audit of `/var/ossec/logs/alerts/alerts.json` found **zero** events meeting all of these conditions: rule `1002`, Agent `001`, and a location containing both `zeek` and `dns.log`. This is a bounded finding about the alert file; it does not prove that every raw DNS event was ingested or that the issue cannot occur in another path.
+
+Do not edit factory rule `1002`, the factory bad-word list or the global syslog rules. A narrowly scoped exception may be designed only after the actual source path and rule ordering are verified.
+
+## 6. Response policy
+
+All P06 detections are alert-only at this checkpoint. Wazuh Active Response remains disabled for P06. Do not enable `firewall-drop` or any other blocking action yet.
+
+Trusted infrastructure that must remain excluded from automatic blocking includes the gateway/resolver `192.168.122.1`, Manager `192.168.122.178` and Agent `192.168.122.208`. The Kali source `192.168.122.112` is an authorised test source, not a permanent production allow-list entry.
+
+Rule `100069` is only a future candidate. Before any activation, the project must prove malformed-input rejection, source and destination allow-list handling, rule-ID gating, duplicate/replay behaviour, add/DROP, actual connection denial, automatic delete/expiry and successful recovery of access.
+
+## 7. Confirmed validation at this checkpoint
+
+- XML syntax for the custom Manager rule file was validated.
+- `wazuh-analysisd -t` passed after deploying rules `100062–100064`.
+- Rule `100062` synthetic matrix: 7/7 PASS, including positive match and trusted-source, wrong-port, wrong-protocol and wrong-SID negatives.
+- Rules `100063–100064` corrected synthetic matrix: 8/8 PASS.
+- Rule `100062` live boundary: seven SYN attempts did not trigger the configured SID/rule; eight SYN attempts triggered Suricata SID `1001001` and Wazuh rule `100062`.
+- Rules `100063` and `100064` were observed in live Manager alerts from Kali-originated SSH connection activity.
+- Manager-side evidence export for rules `100062–100064` was SHA-256 verified.
+- A live Manager audit found zero Zeek DNS events matching factory rule `1002` under the exact filters described above.
+
+The authoritative detail and limitations are in [test results](reports/test-results.md) and the [evidence register](evidence/README.md).
+
+## 8. Open acceptance work
+
+1. Re-run the DNS/HTTP packet-capture diagnostic with corrected file permissions and verify packet visibility, Zeek log creation, Agent collection and Manager receipt. The previous PCAP attempt did not start because shell redirection to a root-owned directory failed.
+2. Complete current DNS, HTTP and TLS source-to-Manager tests with unique markers and retained source-side plus Manager-side evidence.
+3. Investigate the Zeek DNS `NOERROR`/factory-rule-`1002` interaction using a narrowly scoped test. Do not change factory rules.
+4. Implement and validate only the required remaining alert-only detections within `100065–100068`; do not fill reserved IDs merely for completeness.
+5. Design a correlation contract that deduplicates Suricata signatures sharing a flow and requires an independently validated Zeek context.
+6. Complete response safety design and recovery validation before considering `100069`.
+7. Update final evidence manifest and repository-wide documentation only after operational tests are complete.
+
+## 9. Definition of completion
+
+Project 06 is not COMPLETE until source-to-Manager paths for the required protocols are proven, positive/negative/boundary regression is reproducible, false-positive and correlation boundaries are understood, response is either safely validated end-to-end or explicitly retained as disabled, and evidence is sanitised, hashed and registered. Current status remains **IN PROGRESS**.
