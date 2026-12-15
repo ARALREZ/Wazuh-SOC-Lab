@@ -1,61 +1,110 @@
 # Project 06 — Architecture
 
-## Purpose
+## 1. Purpose and deployment model
 
-Detect suspicious network behaviour by analysing protocol metadata and network security alerts. The project focuses on scanning, unusual connections, DNS anomalies, suspicious HTTP/TLS patterns and indicators associated with command-and-control or lateral movement.
+Project 06 collects network metadata from Zeek and IDS alerts from Suricata on the monitored Ubuntu endpoint, forwards the structured logs using Wazuh Agent 001, and applies project-specific Wazuh rules on the Manager.
 
-## Telemetry sources
+The current sensor deployment is on `my-agent` and interface `enp1s0`. It is a lab sensor, not a claim of network-wide visibility. Visibility is limited to packets observable at that interface and to the protocols/log streams enabled in the installed sensor configuration.
 
-Zeek, Suricata, DNS, HTTP, TLS, connection metadata and Wazuh Agent/Manager telemetry.
+## 2. Lab components
 
-The initial implementation must define the event source, transport, parser/decoder, required fields, timestamp semantics, source identity and failure behaviour. Retain representative sanitised raw events before writing custom rules.
+| Component | Address | Responsibility |
+|---|---|---|
+| `my-server` | `192.168.122.178` | Wazuh Manager, Indexer and Dashboard |
+| `my-agent` | `192.168.122.208`, Agent `001` | Zeek, Suricata and Wazuh log collection |
+| `kali` | `192.168.122.112` | Authorised test traffic source |
+| VM gateway / DNS resolver | `192.168.122.1` | Infrastructure/trusted source; must not be blocked |
 
-## Logical components
+Versions recorded at the current checkpoint: Wazuh `4.14.10-1`, Zeek `9.0.2`, Suricata `8.0.8`, Ubuntu `24.04.5`.
+
+## 3. Event pipeline
 
 ```text
-Domain / lab activity
-        |
-        v
-Native telemetry source / sensor
-        |  structured events
-        v
-Collector or Wazuh Agent
-        |  authenticated event forwarding
-        v
-Wazuh Manager
-        |
-        +--> built-in decoders and rules
-        +--> project decoder/rules (100070–100079)
-        +--> alerts and Dashboard
-        |
-        v
-Analyst triage and evidence collection
-        |
-        +--> optional, separately validated response
+Kali / lab traffic / gateway traffic
+              |
+              v
+        my-agent : enp1s0
+          /           \
+         v             v
+      Zeek           Suricata
+      JSON            EVE JSON
+ conn/dns/http/ssl   /var/log/suricata/eve.json
+         \             /
+          \           /
+           v         v
+             Wazuh Agent 001
+                    |
+             authenticated 1514
+                    |
+                    v
+               my-server
+             Wazuh Manager
+                    |
+          JSON decoder / built-ins
+             |             |
+       Zeek fields      SID alert
+             |          rule 86601
+             |             |
+             +------ custom rules
+                    100062–100064
+                    |
+                 alerts.json
+                    |
+              analyst triage
+                    |
+             response disabled
 ```
 
-## Detection scope
+## 4. Collection contract
 
-- Port/service reconnaissance patterns and repeated connection attempts.
-- DNS anomalies, unusual query volume and suspicious domain indicators.
-- Suspicious HTTP methods, URI patterns and unusual user-agent behaviour.
-- TLS certificate, SNI and connection metadata anomalies.
-- Suricata signature alerts correlated with Zeek connection and protocol metadata.
-- Repeated or multi-stage activity grouped by a validated source/destination pair.
+### Zeek
 
-## Scope boundaries
+- Source files: `/opt/zeek/logs/current/conn.log`, `dns.log`, `http.log`, `ssl.log`.
+- Format: JSON.
+- Agent: Wazuh Agent 001 on `my-agent`.
+- Required fields depend on the protocol log; examples include `id.orig_h`, `id.resp_h`, `id.orig_p`, `id.resp_p`, `query`, `rcode_name`, `host`, `uri`, `status_code`, `server_name` and `version` where present.
+- Dotted field names must be referenced exactly as decoded by the Manager. Do not assume a field exists in every event type.
+- Zeek factory rules in the current installation expect `bro_engine`; current JSON records do not supply that field. Do not edit factory rules to force a match.
 
-Project 06 analyses network-side telemetry. It does not replace Project 01 SSH authentication detection, Project 02 application request-pattern detection, or Project 05 file-based malware analysis. Do not equate an IDS signature with proof of compromise.
+### Suricata
 
-## Data quality and security
+- Source file: `/var/log/suricata/eve.json`.
+- Format: EVE JSON.
+- Agent: Wazuh Agent 001 with JSON decoding.
+- Built-in parent: rule `86601`.
+- SID values used in the current custom rules: `1001001`, `1001004`, `2001219`.
+- SID `2200121` is excluded from P06 custom detections because the reviewed records are extremely noisy and have no useful IP fields.
 
-- Validate timestamps, source identity and required event fields.
-- Treat every alert field as untrusted input for response actions.
-- Normalise identifiers consistently and document any lossy transformation.
-- Bound event size, correlation windows and retained test data.
-- Keep secrets, tokens, private keys and unredacted personal data out of Git.
-- Preserve the Project 00 platform baseline and unrelated project configuration.
+## 5. Custom detection mapping
 
-## Dependencies
+| Wazuh ID | Suricata SID | Protocol / port | Meaning |
+|---:|---:|---|---|
+| `100062` | `1001001` | TCP / destination 22 | SSH SYN burst |
+| `100063` | `2001219` | TCP / destination 22 | ET potential SSH scan |
+| `100064` | `1001004` | TCP / destination 22 | High-rate SSH connections |
 
-Pin tool versions and document operating-system support before deployment. Separate required components from optional enrichment sources. A sensor or integration being installed is not proof that events reach the Manager.
+The custom rules use the Suricata built-in parent and explicit source/destination/protocol constraints. Trusted addresses `192.168.122.1`, `192.168.122.178` and `192.168.122.208` are excluded from the current source-trigger path. Review the actual live XML before any change.
+
+Rules `100065–100068` are reserved for future alert-only use cases. Rule `100069` is a response candidate only and remains disabled.
+
+## 6. Correlation requirements
+
+- Use a validated source/destination pair, protocol, event time and flow identity.
+- Do not count multiple Suricata signatures sharing the same `flow_id` as independent telemetry sources.
+- A future Suricata + Zeek correlation must define the join window, handling of missing fields, clock skew, NAT and duplicate events.
+- Missing fields must not be fabricated.
+- Low-confidence protocol events remain alert-only.
+
+## 7. Data quality and security boundaries
+
+- Preserve the original source logs; sample and transform copies for analysis.
+- Validate JSON line-by-line and record malformed-input counts.
+- Do not enable global archive logging just to make a test appear successful. Temporary archive use requires a backup, bounded duration and storage/retention plan.
+- Treat all alert fields as untrusted input.
+- Keep trusted infrastructure outside any automatic block scope.
+- Do not replace complete Manager or Agent `ossec.conf` files with fragments.
+- Preserve the unrelated service stack on `my-server`.
+
+## 8. Operational status
+
+The Manager has custom rules `100062–100064` installed and synthetically/live validated. P06 Active Response remains disabled. DNS/HTTP/TLS source-to-Manager coverage, additional detection decisions, robust cross-source correlation and any response acceptance remain open. See [STATUS.md](../STATUS.md) and [test results](../reports/test-results.md).

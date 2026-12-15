@@ -1,33 +1,60 @@
 # Project 06 — Response Policy
 
-## 1. Current policy
+## 1. Current decision
 
-Status: **PLANNED — response disabled**. No response command, Wazuh Active Response block or external automation is authorised by this template.
+**P06 Active Response is DISABLED.** Rules `100062–100064` are alert-only. Rules `100065–100068` are reserved for future alert-only detections. Rule `100069` is only a possible high-confidence response candidate; it is not installed/authorised for response by this checkpoint.
 
-## 2. Domain-specific response boundary
+No firewall-drop, host-isolation or external automation action is accepted as part of current P06 status.
 
-Start with alerting and analyst enrichment. A temporary source block may be considered only for a high-confidence, allow-listed lab indicator with bounded expiry and tested unblocking. Never automatically block internal infrastructure, DNS resolvers, management systems or broad address ranges.
+## 2. Trust boundaries
 
-## 3. Response tiers
+The following infrastructure addresses must remain outside an automatic source-block scope:
 
-| Tier | Behaviour | Acceptance requirement |
+| Asset | Address | Reason |
 |---|---|---|
-| 0 — Detect | Alert, enrich and preserve evidence; no state change | Required default during initial implementation |
-| 1 — Guarded lab automation | Narrow, reversible action against an allow-listed test object | Strict validation, idempotency, audit and tested rollback |
-| 2 — Approval-gated containment | Prepare a proposed disruptive action for an analyst | Explicit approval, least privilege and recovery plan |
-| 3 — Recovery | Restore the previous known-good state | Independent recovery test and evidence |
+| VM gateway / DNS resolver | `192.168.122.1` | Gateway and resolver dependency |
+| Wazuh Manager | `192.168.122.178` | Management and detection control plane |
+| Wazuh Agent | `192.168.122.208` | Monitored endpoint and sensor |
 
-## 4. Mandatory safeguards
+Kali `192.168.122.112` is an authorised lab test source. It must not be hard-coded as a universal malicious indicator; source classification is test-specific.
 
-- Validate the triggering rule ID and complete input schema.
-- Use immutable allow-lists for accounts, hosts, addresses, workloads, resources or artifacts.
-- Reject malformed, stale, duplicated, replayed and out-of-scope events.
-- Apply least privilege; do not execute arbitrary shell content from alert fields.
-- Make stateful actions idempotent and define add/delete or equivalent recovery semantics.
-- Write structured audit records with timestamp, test/case ID, target, action and result.
-- Test positive, negative, boundary, failure and recovery paths.
-- Keep production-impacting actions approval-gated.
+## 3. Candidate rule policy
 
-## 5. Prohibited until separately accepted
+A rule may be considered for automated response only if it represents a high-confidence, source-specific and independently validated activity. A single informational scan signature or two SIDs on the same flow are not sufficient by themselves.
 
-No broad firewall changes, arbitrary account changes, destructive file actions, production workload termination, cloud IAM mutation or production release operations may be enabled from this template.
+Rule `100069` may be considered only after:
+- independently validated Suricata and Zeek context;
+- explicit source and destination scope;
+- strict address parsing and allow-list enforcement;
+- exclusion of gateway, Manager, Agent and other management paths;
+- malformed-input rejection;
+- correct rule-ID and Agent-ID gating;
+- duplicate/replay protection and bounded expiry;
+- documented add/delete semantics and audit output.
+
+## 4. Mandatory acceptance test sequence
+
+1. Synthetic positive: candidate event is accepted only with the intended rule ID and valid source.
+2. Synthetic negatives: wrong rule, wrong Agent, invalid IP, missing fields, IPv6/IPv4 mismatch, trusted infrastructure, stale timestamp and duplicate/replay are rejected.
+3. Dry-run: no firewall state changes; structured audit records the planned action.
+4. ADD: the expected narrow firewall rule appears with the exact source and bounded timeout.
+5. DROP: a controlled connection from the test source is actually denied.
+6. Boundary: management, gateway, Manager and Agent traffic stays available.
+7. DELETE/expiry: the firewall rule is removed automatically and independently verified.
+8. Recovery: the test source can establish the expected connection again.
+9. Audit: add, deny, delete and recovery have a common test ID and retained timestamps.
+
+Do not claim Active Response success from a script message alone. Verify the firewall rule and real network behaviour.
+
+## 5. Recovery and fail-safe
+
+- Do not use global firewall flushes.
+- Use only a narrow, temporary test-source rule.
+- Keep an out-of-band management path.
+- Define rollback before ADD.
+- If ADD/DELETE state is uncertain, disable the candidate response and restore connectivity manually using the documented narrow rollback.
+- Preserve existing Manager services and unrelated container stack.
+
+## 6. Current status
+
+No P06 firewall block has been enabled or accepted. The full ADD/DROP/connection-denial/DELETE/recovery chain remains open. This is intentional and safer than enabling an unvalidated response.
