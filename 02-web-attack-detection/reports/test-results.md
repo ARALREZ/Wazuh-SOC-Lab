@@ -1,8 +1,8 @@
-# Project 02 — Test Results
+# Project 02 — Test Results and Operational Validation
 
-**Report date:** 2026-11-13  
-**Project status:** LAB VALIDATION COMPLETED — repository evidence reconciliation in progress  
-**Wazuh baseline:** 4.14.10-1 (see Project 00 for installation and package baseline)
+**Report date:** 2026-12-09
+**Project status:** Operational validation completed; local evidence synchronization and final Git audit pending
+**Wazuh baseline:** 4.14.10-1 (installation and package baseline: Project 00)
 
 ## 1. Environment
 
@@ -10,140 +10,188 @@
 |---|---|---|---|
 | Wazuh Manager | `my-server` | Central analysis / alerts | `192.168.122.178` |
 | Wazuh Agent + Apache2 | `my-agent` | Monitored web endpoint | `192.168.122.208` |
-| Test source | Kali | HTTP attack simulation | `192.168.122.112` |
+| Test source | Kali | Authorized HTTP test source | `192.168.122.112` |
 | Trusted source | Fedora | Administration / trusted HTTP traffic | `192.168.122.1` as observed by Apache |
 
-Project 00 documents installation, package versions, enrollment and baseline connectivity. This report records only Project 02 web-detection and response validation.
+Project 00 documents Wazuh installation, package versions, Agent enrollment and baseline connectivity. This report records Project 02 validation only.
 
 ## 2. Configuration validation
 
-| Check | Observed result | Notes |
+The earlier Project 02 handoff recorded the following configuration checks:
+
+| Check | Result | Scope |
 |---|---|---|
-| Manager `wazuh-analysisd -t` | PASS | Exit code 0 was recorded after the Project 02 rule update. |
-| Manager `wazuh-execd -t` | PASS | Exit code 0. |
-| Agent `wazuh-execd -t` | PASS | Exit code 0. |
-| Agent service | PASS | `wazuh-agent` reported `active`. |
-| Agent-to-Manager state | PASS | Agent state reported `connected`; Manager listed Agent ID `001` as Active. |
-| Manager service after restart | PASS | `wazuh-manager` returned `active`; `wazuh-execd` and `wazuh-analysisd` were running. |
-| Manager backup | PASS | `ossec.conf` backup and active file had identical SHA256 at capture time. |
+| Manager `wazuh-analysisd -t` | PASS | Rule syntax validation; exit code 0 |
+| Manager `wazuh-execd -t` | PASS | Active Response command/config validation |
+| Agent `wazuh-execd -t` | PASS | Agent-side Active Response validation |
+| Agent service | PASS | `wazuh-agent` active |
+| Agent-to-Manager state | PASS | Agent ID `001` connected/Active |
+| Manager service | PASS | Manager and analysis/response components running |
 
-The backup was created at:
-
-```text
-/var/ossec/backups/project-02/ossec.conf.pre-project02-live-ar-20261113.xml
-```
+These are previously recorded validation results, not commands re-executed during the 2026-12-09 documentation closeout. The active rules source remains `wazuh/rules/web_attack_rules.xml`; the 2026-12-09 closeout made no rule-logic or Active Response configuration changes.
 
 ## 3. Custom detection results
 
-The operator confirmed the live scenarios below as completed. The table records the final operator-reported state; individual raw alert records should be retained in the evidence directory where available.
+The operator-confirmed live scenarios cover the complete custom rule range:
 
-| Rule ID | Detection | Level | Result | Notes |
-|---|---|---:|---|---|
-| `100020` | Scanner User-Agent | 6 | PASS | Scanner detection scenario confirmed by operator. |
-| `100021` | SQL Injection | 10 | PASS | Live HTTP request from Kali generated the custom alert. |
-| `100022` | XSS | 10 | PASS | Live HTTP request from Kali generated the custom alert. |
-| `100023` | Path Traversal / LFI | 10 | PASS | Live HTTP request from Kali generated the custom alert. |
-| `100024` | Command Injection pattern | 12 | PASS | Live URI pattern `?cmd=%3Bid` generated the custom alert. |
-| `100025` | Repeated scanner correlation | 9 | PASS | Repeated scanner scenario confirmed by operator. |
-| `100026` | Multiple web attacks | 12 | PASS | Live correlation from Kali generated the alert. |
-| `100027` | Scanner followed by attack | 13 | PASS | Layered correlation scenario confirmed by operator. |
-| `100028` | Trusted source | 3 | PASS | Fedora request from `192.168.122.1` generated the low-severity trusted-source alert. |
-| `100029` | Suspicious URI | 5 | PASS | Live PHP-wrapper URI pattern generated the custom alert. |
+| Rule ID | Detection | Level | Result |
+|---|---|---:|---|
+| `100020` | Scanner User-Agent | 6 | PASS |
+| `100021` | SQL Injection | 10 | PASS |
+| `100022` | Cross-Site Scripting | 10 | PASS |
+| `100023` | Path Traversal / LFI | 10 | PASS |
+| `100024` | Command Injection pattern | 12 | PASS |
+| `100025` | Repeated scanner correlation | 9 | PASS |
+| `100026` | Multiple web attacks | 12 | PASS |
+| `100027` | Scanner followed by attack | 13 | PASS |
+| `100028` | Trusted source | 3 | PASS |
+| `100029` | Suspicious URI | 5 | PASS |
 
-### Observed live alert examples
-
-The following live custom alerts were visible in the Manager `alerts.json` output on 2026-11-13:
-
-- `100021` from `192.168.122.112` for a SQL injection-pattern request;
-- `100022` from `192.168.122.112` for an XSS-pattern request;
-- `100026` from `192.168.122.112` for multiple web attacks within 180 seconds;
-- `100023` from `192.168.122.112` for a path traversal-pattern request;
-- `100024` from `192.168.122.112` for `/?cmd=%3Bid`;
-- `100029` from `192.168.122.112` for a `php://filter` URI pattern;
-- `100028` from `192.168.122.1` for trusted-source HTTP traffic.
-
-These detections identify request patterns in Apache telemetry. They do not establish that the server executed the requested command, evaluated the XSS payload, or disclosed the requested file.
+These detections identify request patterns in Apache telemetry. They do not prove that the application executed a command, evaluated a script, disclosed a file, or was successfully exploited.
 
 ### Trusted-source interpretation
 
-The custom Project 02 rules exclude the trusted Fedora source where configured, and the benign Fedora request generated `100028` at level 3. Native Wazuh web rules are not globally suppressed by this project-level trusted-source logic. During the supplied trusted-source attack-pattern tests, native alerts such as `31508` and `31106` were also observed. Those are built-in Wazuh detections, not custom Project 02 rule IDs.
+Rule `100028` classifies the Fedora source at level 3. Project 02's custom exclusions are scoped to its own custom rules; they do not globally disable native Wazuh web rules. Native IDs such as `31508` and `31106` must not be presented as custom Project 02 detections.
 
-## 4. Regression results
+## 4. Fast regression results
 
-The Project 02 handoff records the fast regression runner result:
+The Project 02 handoff records this fast `wazuh-logtest` result:
 
-```text
-Scenarios: 16
-PASS:      16
-FAIL:      0
-RESULT:    PASS
-```
+| Scenarios | PASS | FAIL | Result |
+|---:|---:|---:|---|
+| 16 | 16 | 0 | PASS |
 
-The 16 scenarios cover:
+The suite exercises individual detections, benign/negative traffic, scanner correlation, web-attack correlation, scanner-then-attack ordering and source-IP separation.
 
-1. Scanner User-Agent detection (`100020`).
-2. SQL Injection (`100021`).
-3. XSS (`100022`).
-4. Path Traversal (`100023`).
-5. Command Injection (`100024`).
-6. Trusted benign request (`100028`).
-7. Suspicious URI (`100029`).
-8. Four scanner events below the `100025` correlation threshold.
-9. Five scanner events reaching `100025`.
-10. Two high-severity web attack events below the `100026` correlation threshold.
-11. Three different high-severity attack events reaching `100026`.
-12. Three SQLi events also reaching `100026` (the rule does not require unique techniques).
-13. One scanner event followed by exploit-pattern event, without `100027`.
-14. Two scanner events followed by exploit-pattern event, with `100027`.
-15. Scanner and exploit-pattern events from different source IPs, without `100027`.
-16. Scanner activity without a subsequent exploit-pattern event, without `100027`.
+The fast suite validates synthetic rule matching in `wazuh-logtest`. It does not validate real elapsed time in a running Manager, live Apache ingestion, firewall changes, blocked TCP/HTTP connections or automatic timeout expiry.
 
-The fast runner uses `wazuh-logtest` in separate scenarios. It validates rule matching, not actual elapsed-time behavior in a running Manager daemon, Apache connectivity or firewall enforcement. The handoff explicitly identifies real-time window-expiry tests and broader trusted-source negative cases as separate test coverage; do not describe the 16-case run as proof of those additional tests.
+**Current-worktree qualification:** the Fedora worktree contains changes to `scanner-4-requests.log`, `scanner-5-requests.log` and `test_web_rules.py`. The 16/16 result above is the previously recorded handoff result, not a fresh result for those modified files. Re-run the current fast suite (and preferably the extended suite) on the Manager before committing those changes.
 
-## 5. Active Response and firewall results
+## 5. Live Active Response — 2026-12-08
 
-The deployed Project 02 Active Response policy is limited to rules `100026` and `100027`:
+The deployed Project 02 policy triggers `firewall-drop` only for `100026` and `100027`, with `location=local` and a configured timeout of 600 seconds. Single-event rules `100021–100024` do not independently trigger firewall blocking.
 
-| Trigger | Command | Location | Timeout |
-|---|---|---|---:|
-| `100026` | `firewall-drop` | `local` | 600 seconds |
-| `100027` | `firewall-drop` | `local` | 600 seconds |
+### Rule 100026
 
-The operator confirmed completion of the live Active Response scenarios for both correlation rules, including the block/timeout/restore sequence.
+| Evidence | Observed value |
+|---|---|
+| Correlation alert timestamp | `2026-12-08T13:15:49.103Z` |
+| Source | `192.168.122.112` |
+| Agent ADD | `2026-12-08 14:15:49 CET` |
+| Manager alert `651` | `2026-12-08T13:15:49.209Z` |
+| Agent DELETE | `2026-12-08 14:25:50 CET` |
+| Manager alert `652` | `2026-12-08T13:25:51.172Z` |
 
-### Rule 100026 — visible Manager evidence
+The 2026-12-08 archived Manager JSON and Agent Active Response log confirm the rule alert, ADD and DELETE lifecycle. The Agent's recorded ADD-to-DELETE interval is 601 seconds. The configured timeout remains 600 seconds; the displayed one-second difference is retained as observed.
 
-The supplied Manager output recorded:
-
-- alert `100026`, level 12, source `192.168.122.112`;
-- Active Response `add` at `2026-11-13 21:43:17`;
-- alert `651` — `Host Blocked by firewall-drop Active Response`;
-- Active Response `delete` at `2026-11-13 21:53:18`;
-- alert `652` — `Host Unblocked by firewall-drop Active Response`.
-
-The observed `add` to `delete` interval was approximately 600 seconds. The operator also confirmed the live HTTP block and restored HTTP access.
+The complete firewall/blocked-client/restore sequence for `100026` was operator-confirmed in the earlier 2026-11-13 live run and is represented by the historical report and existing screenshots. The 2026-12-08 evidence does not independently include a separate Kali HTTP-failure capture tied to that specific `100026` cycle.
 
 ### Rule 100027
 
-The operator confirmed the corresponding live Active Response scenario for `100027`. The committed evidence should link the Manager correlation alert, Agent `add`/`delete` records, actual firewall state, blocked HTTP attempt and restored HTTP access from the same test cycle.
+| Evidence | Observed value |
+|---|---|
+| Correlation alert timestamp | `2026-12-08T13:34:57.229Z` |
+| Source | `192.168.122.112` |
+| Agent ADD | `2026-12-08 14:34:57 CET` |
+| Manager alert `651` | `2026-12-08T13:34:57.517Z` |
+| Agent DELETE | `2026-12-08 14:44:58 CET` |
+| Manager alert `652` | `2026-12-08T13:44:59.311Z` |
 
-### Scope and safety
+The Agent log and archived Manager JSON confirm the full alert/response lifecycle. The triggering event contains two prior scanner requests in `previous_output` and the subsequent SQL-injection-pattern request in `full_log`.
 
-`location=local` means the response is applied on `my-agent`, the endpoint associated with the alert. Single-event rules `100021–100024` do not independently cause the Project 02 firewall block. No broad firewall flush or manual deletion of the Wazuh-managed DROP rule is part of the test procedure.
+The live test handoff also recorded the actual Kali-source DROP rules in INPUT and FORWARD on `my-agent`, and an HTTP attempt from Kali failed with `HTTP 000` during the block. On 2026-12-09, the Agent showed no Kali-specific DROP in INPUT or FORWARD, and the subsequent Kali baseline request returned HTTP 200. No manual firewall deletion was used to complete the timeout cycle.
 
-## 6. Evidence status
+## 6. Negative live test outside the 180-second window — 2026-12-09
 
-The local directory tree supplied for review showed `evidence/README.md` but did not list the Project 02 PNG files. The evidence register therefore lists the required filenames, but binary screenshot presence must be checked before commit.
+**Test type:** Live HTTP / negative correlation / deliberately outside configured window
+**Configured rule:** `100026`, `frequency=4`, `timeframe=180`
+**Source:** Kali `192.168.122.112`
+**Target:** Apache2 on `my-agent` `192.168.122.208`
 
-Do not claim that a screenshot is committed merely because the corresponding test was completed. See `evidence/README.md`.
+### Client-side result
 
-## 7. Overall assessment
+Kali confirmed baseline HTTP 200, then sent four SQL-injection-pattern requests. The client recorded the following send times:
 
-- Custom web detections `100020–100029`: operator-confirmed PASS.
-- Fast `wazuh-logtest` regression: 16/16 PASS according to the Project 02 handoff.
-- Active Response for `100026` and `100027`: operator-confirmed live PASS.
-- Rule `100026` Manager records: `add`, alert `651`, `delete` and alert `652` were visible in the supplied logs.
-- Timeout: configured for 600 seconds; the `100026` log interval was approximately 600 seconds.
-- Evidence packaging: screenshot files still need to be checked against the evidence register and committed.
+| Event | Kali request time (UTC) | HTTP |
+|---|---|---:|
+| 1 | `08:12:26` | 200 |
+| 2 | `08:15:27` | 200 |
+| 3 | `08:18:28` | 200 |
+| 4 | `08:21:29` | 200 |
 
-**Project 02 lab validation: completed according to the operator's confirmation.** Repository evidence and file synchronization remain the final documentation tasks.
+Each client-side interval was 181 seconds. All four requests completed, and the client log recorded `EVENTS_SENT=4`.
+
+### Manager-side result
+
+The Manager recorded four individual `100021` alerts:
+
+| Event | Manager alert timestamp (UTC) | Rule |
+|---|---|---|
+| 1 | `08:12:26.971` | `100021` |
+| 2 | `08:15:28.453` | `100021` |
+| 3 | `08:18:29.058` | `100021` |
+| 4 | `08:21:30.490` | `100021` |
+
+No `100026` or `100027` alert appeared in the monitored Manager output.
+
+### Agent-side result
+
+Apache access log contained all four Kali requests. The initial and post-test firewall checks showed ACCEPT policies and no Kali-specific DROP in INPUT or FORWARD. No Active Response event for `100026` was found in the 2026-12-09 postcheck.
+
+### Interpretation
+
+The 181-second client-side spacing was intentional. It provides a one-second margin beyond the configured 180-second window. The test passed: individual SQLi detections occurred, while the correlation alert and associated Active Response did not.
+
+This test is **not** a millisecond-accurate measurement of the exact 180.000-second cutoff. Manager timestamps occur after event collection, forwarding and analysis. This timing difference is expected in a distributed event pipeline and is not by itself evidence of a rule defect.
+
+The complete evidence bundle is stored under:
+
+`evidence/correlation/live-20261209/rule-100026-outside-window/`
+
+## 7. Evidence inventory and provenance
+
+The existing repository PNGs are indexed in `evidence/README.md`. The 2026-12-08 Active Response text evidence is grouped under `evidence/active-response/live-20261208/`; the 2026-12-09 negative live test is grouped under `evidence/correlation/live-20261209/rule-100026-outside-window/`.
+
+The archived Manager source was `/var/ossec/logs/alerts/2026/Dec/ossec-alerts-08.json`. Its exported JSONL contains exactly six records: one `100026`, one `100027`, two `651` and two `652`. The first search against the current `alerts.json` returned no matching records; that empty search output is retained separately to document the log-rotation issue.
+
+SHA-256 manifests were generated and verified locally for both new evidence groups. At the time this report was prepared, these new evidence files were present in the local working tree and still required the final local Git synchronization/push step.
+
+## 8. Limitations and interpretation
+
+- Rule matches identify log patterns, not successful exploitation.
+- `wazuh-logtest` is synthetic rule-matching evidence, not live response evidence.
+- Correlation is source-IP and time-window dependent; NAT/proxies/shared egress affect attribution.
+- `location=local` blocks at the Agent, not at a perimeter firewall.
+- The 2026-12-09 negative test is outside-window coverage with 181-second client spacing, not a precision cutoff measurement.
+- The 2026-12-08 `100026` cycle has ADD/DELETE and Manager `651/652` records; the cycle-specific blocked-client capture is not part of that day's new evidence bundle. Its full live path was confirmed in the earlier 2026-11-13 run.
+
+## 9. Overall assessment
+
+- Custom detections `100020–100029`: operator-confirmed live PASS.
+- Fast `wazuh-logtest` regression: 16/16 PASS in the supplied handoff; current local test modifications require a fresh run.
+- `100026` and `100027`: 2026-12-08 correlation alerts and Agent ADD/DELETE are confirmed by the archived Manager and Agent logs.
+- Manager Active Response alerts: two `651` and two `652` records, tied to the two December 8 correlation cycles.
+- `100027`: live firewall DROP, HTTP 000 during block, automatic DELETE, no DROP after expiry and subsequent HTTP 200 confirmed.
+- `100026`: full block/restore path confirmed in the historical 2026-11-13 run; 2026-12-08 ADD/DELETE separately confirmed.
+- `100026` negative live test outside 180 seconds: four `100021` alerts, no correlation, no Active Response and no DROP.
+
+**Operational validation is complete on the evidence described above. Repository closeout remains IN PROGRESS until the local evidence/test changes are reviewed, synchronized and pushed, followed by the final Git audit.**
+
+### Final regression — 2026-12-09
+
+- **Suite:** all
+- **Scenarios:** 19
+- **PASS:** 19
+- **FAIL:** 0
+**Exit code:** 0
+
+Executed on `my-server` using `/var/ossec/bin/wazuh-logtest`.
+
+Regression output: `evidence/regression/live-20261209/final-regression.log`
+
+Output SHA-256:
+`6ca6da9c59e52e9bb5547f6294daaf4322dcad00b286f8d30d7f8f08514be6ae`
+
+The regression validates Wazuh rule matching. It does not execute Active Response or prove firewall enforcement.
+
+`attack-outside-180s.log` remains a MANUAL wall-clock boundary fixture. The separate live negative-correlation test is documented in the 2026-12-09 evidence.

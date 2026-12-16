@@ -18,7 +18,9 @@ PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_LOGTEST = "/var/ossec/bin/wazuh-logtest"
 CUSTOM_RULES = {str(n) for n in range(100020, 100030)}
 HIGH_RULES = {str(n) for n in range(100020, 100028)} | {"100029"}
-RULE_ID_RE = re.compile(r"\bid:\s*['\"](\d+)['\"]")
+RULE_ID_RE = re.compile(
+    r"(?m)^\*\*Phase 3: Completed filtering \(rules\)\.\s*\n\s*id:\s*['\"](\d+)['\"]"
+)
 
 @dataclass(frozen=True)
 class Case:
@@ -50,8 +52,12 @@ FAST_CASES = [
 EXTENDED_CASES = [
     Case("Different source IPs do not correlate", "tests/boundary/different-source-attacks.log", exclude=frozenset({"100026"})),
     Case("Scanner and exploit from different IPs", "tests/boundary/scanner-and-exploit-different-source.log", exclude=frozenset({"100027"})),
-    Case("Trusted source attack exclusion", "tests/boundary/trusted-source-attack.log", frozenset({"100028"}), frozenset(HIGH_RULES),
-         "Native Wazuh rules may still alert; this checks custom Project 02 IDs only."),
+    Case(
+        "Trusted source attack exclusion",
+        "tests/boundary/trusted-source-attack.log",
+        exclude=frozenset(CUSTOM_RULES),
+        note="Trusted-source attacks must not select custom Project 02 rules; native Wazuh rules may still alert.",
+    ),
 ]
 
 

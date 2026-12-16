@@ -6,7 +6,7 @@ The lab is designed to demonstrate verified engineering work rather than a colle
 
 ## Project status
 
-Status snapshot: 2026-12-03. Status labels describe the repository evidence currently available; they are not a claim that every test can be reproduced on a fresh machine without following the runbooks.
+Status snapshot: 2026-12-15. Status labels describe the repository evidence currently available; they are not a claim that every test can be reproduced on a fresh machine without following the runbooks.
 
 | ID | Project | Domain | Current status |
 |---:|---|---|---|
@@ -16,7 +16,7 @@ Status snapshot: 2026-12-03. Status labels describe the repository evidence curr
 | 03 | [FIM and System Tampering](03-fim-system-tampering/README.md) | File integrity, Who-data, persistence detection and controlled quarantine | Quarantine regression recorded as 19 PASS; automated Active Response is a planned extension, not yet accepted |
 | 04 | [Linux Credential Access](04-Linux-Credential-Access/README.md) | Auditd, `/etc/shadow` access detection and constrained account response | Live lab validation and 8/8 regression recorded |
 | 05 | [Malware Detection and Threat Intelligence](05-malware-detection-threat-intelligence/README.md) | FIM intake, YARA, VirusTotal, structured telemetry and threat correlation | IN PROGRESS; live components and local regressions recorded; correlation acceptance and quarantine response remain |
-| 06 | [Network Security Monitoring and Intrusion Detection](06-network-security-monitoring/README.md) | Zeek, Suricata, DNS/HTTP/TLS telemetry and network threat hunting | PLANNED |
+| 06 | [Network Security Monitoring and Intrusion Detection](06-network-security-monitoring/README.md) | Zeek, Suricata, DNS/HTTP/TLS telemetry and network threat hunting | IN PROGRESS; rules 100062–100064 have synthetic and live validation; protocol coverage, correlation and response acceptance remain |
 | 07 | [Linux Privilege Escalation Detection](07-linux-privilege-escalation-detection/README.md) | sudo, Auditd, SUID/SGID, capabilities and Linux privilege-boundary monitoring | PLANNED |
 | 08 | [Container and Runtime Security](08-container-and-runtime-security/README.md) | Docker/Podman runtime telemetry, Falco and container behaviour | PLANNED |
 | 09 | [Identity and Access Management Security](09-identity-and-access-management-security/README.md) | Keycloak, OAuth 2.0/OIDC, MFA, roles, tokens and central identity events | PLANNED |
@@ -24,6 +24,9 @@ Status snapshot: 2026-12-03. Status labels describe the repository evidence curr
 | 11 | [Vulnerability Management and Patch Compliance](11-vulnerability-management-and-patch-compliance/README.md) | CVE exposure, endpoint inventory, prioritisation and remediation verification | PLANNED |
 | 12 | [API Security and Detection](12-api-security-and-detection/README.md) | API authentication, authorisation, JWT, BOLA/IDOR and abuse detection | PLANNED |
 | 13 | [CI/CD and Software Supply-Chain Security](13-ci-cd-and-software-supply-chain-security/README.md) | Pipeline integrity, dependencies, SBOM, artifact signing and provenance | PLANNED |
+
+
+Active scenario scope: Projects 01–06, supported by the shared Project 00 infrastructure baseline. Projects 07–13 are deferred and are not part of the current six-scenario delivery or its completion criteria.
 
 ## Lab architecture
 
@@ -77,8 +80,8 @@ Custom rule IDs are reserved by project. Do not copy a rule ID from an old scena
 | 02 — Web | `100020–100029` | Existing rules `100020–100029` |
 | 03 — FIM | `100030–100039` | Existing rules `100030–100037`; `100038` reserved for a narrowly scoped automated-quarantine canary after review |
 | 04 — Linux Credential Access | `100040–100049` | Existing rules `100040–100042` |
-| 05 — Malware | `100050–100069` | Existing rules `100050–100059`; correlation/response rules reserved in the remaining range |
-| 06 — Network Security Monitoring and Intrusion Detection | `100070–100079` | Reserved |
+| 05 — Malware | `100050–100061` | Existing rules `100050–100059`; P05 response rule `100061` remains in the P05 namespace |
+| 06 — Network Security Monitoring and Intrusion Detection | `100062–100069` | Installed and tested: `100062–100064`; `100065–100068` reserved for alert-only detections; `100069` is a future high-confidence response candidate only |
 | 07 — Linux Privilege Escalation Detection | `100080–100089` | Reserved |
 | 08 — Container and Runtime Security | `100090–100099` | Reserved |
 | 09 — Identity and Access Management Security | `100100–100109` | Reserved |

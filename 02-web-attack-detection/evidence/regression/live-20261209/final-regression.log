@@ -1,0 +1,28 @@
+Project 02 — Wazuh web rules regression
+logtest: /var/ossec/bin/wazuh-logtest
+suite: all; cases: 19
+NOTE: logtest validates rule matching only; it does not execute Active Response.
+[PASS] 01. Scanner User-Agent | rule IDs: 100020
+[PASS] 02. SQL Injection | rule IDs: 100021
+[PASS] 03. XSS | rule IDs: 100022
+[PASS] 04. Path Traversal | rule IDs: 100023
+[PASS] 05. Command Injection | rule IDs: 100024
+[PASS] 06. Suspicious URI scheme | rule IDs: 100029
+[PASS] 07. Trusted benign request | rule IDs: 100028
+[PASS] 08. Ordinary traffic | rule IDs: 31108
+[PASS] 09. Benign query parameters | rule IDs: 31100
+[PASS] 10. Ordinary 404 | rule IDs: 31101,31102
+[PASS] 11. Four scanners below threshold | rule IDs: 100020
+[PASS] 12. Five scanners reach correlation | rule IDs: 100020,100025
+[PASS] 13. Two exploit requests below correlation threshold | rule IDs: 100021,100022
+[PASS] 14. Three same-technique attacks correlate | rule IDs: 100021,100026
+[PASS] 15. Mixed web attacks correlate | rule IDs: 100021,100022,100026
+[PASS] 16. Scanner followed by exploit | rule IDs: 100020,100027
+[PASS] 17. Different source IPs do not correlate | rule IDs: 100021,100022,100023
+[PASS] 18. Scanner and exploit from different IPs | rule IDs: 100020,100021
+[PASS] 19. Trusted source attack exclusion | rule IDs: 31106
+       Note: Trusted-source attacks must not select custom Project 02 rules; native Wazuh rules may still alert.
+[MANUAL] attack-outside-180s.log is a time-window boundary fixture.
+         Validate it with a real delayed replay; do not treat fast logtest input as proof of elapsed wall-clock time.
+
+Summary: 19/19 PASS, 0 FAIL
