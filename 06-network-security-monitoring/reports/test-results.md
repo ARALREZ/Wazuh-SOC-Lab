@@ -1,3 +1,5 @@
+> **Historical checkpoint (15 December 2026):** This report preserves results recorded before the 16 December operational closeout and evening Zeek recovery. It is not the latest overall status. For rules 100065–100071 and the Manager/rule audit use [P06-CLOSEOUT-2026-12-16.md](P06-CLOSEOUT-2026-12-16.md). For post-recovery Zeek runtime and Logcollector state use [P06-ZEEK-RECOVERY-ADDENDUM-2026-12-16.md](P06-ZEEK-RECOVERY-ADDENDUM-2026-12-16.md). Historical PASS results remain valid for the specific tests described; they do not prove fresh post-recovery Zeek ingestion.
+
 # Project 06 — Test Results
 
 **Project:** Network Security Monitoring and Intrusion Detection  

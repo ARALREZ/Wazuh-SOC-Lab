@@ -1,22 +1,16 @@
-# Project 06 — Wazuh Integration Files
+# Project 06 — Wazuh Integration
 
-- `configs/` — Wazuh Agent/Manager configuration fragments. Merge only the reviewed blocks into the existing configuration; never replace the complete `ossec.conf`.
-- `decoders/` — custom decoders only if verified built-in parsing is insufficient.
-- `rules/` — portable project-specific rules using only P06 IDs `100062–100069`.
+This directory documents the Wazuh side of Project 06:
+- configs/ — Agent/Manager configuration notes and reviewed fragments.
+- decoders/ — custom decoders only when built-in JSON parsing is proven insufficient.
+- rules/ — portable P06 rule exports after comparison with the authoritative Manager file.
 
-## Current live deployment note
+The tested Manager-side custom rule file is /var/ossec/etc/rules/network_rules.xml. The 16 December closeout recorded rule definition order 100070, 100071, 100069 and the expected correlation attributes. The repository does not yet contain a verified complete portable copy of the live file. Do not fabricate one from a partial rule listing.
 
-The tested Manager-side custom rule file is `/var/ossec/etc/rules/network_rules.xml`. It contains rules `100062–100064` at the current checkpoint. The deployment path is not a claim that the repository contains an authoritative copy of the full live file; a sanitised portable rule artifact must be exported and reviewed before it is added here.
+Suricata EVE source: /var/log/suricata/eve.json. Zeek active log target: /opt/zeek/spool/zeek; /opt/zeek/logs/current resolves to this directory.
 
-P05 retains rule IDs `100050–100061`. Do not reuse those IDs or copy a P05 rule into P06.
+The exact source/provenance of the active Zeek localfile entry remains to be reconciled after recovery. Logcollector showed stale descriptors to deleted HTTP/SSL files; fresh post-recovery Zeek ingestion remains pending. See the [recovery addendum](../reports/P06-ZEEK-RECOVERY-ADDENDUM-2026-12-16.md).
 
-## Validation
+P06 owns 100062–100071. P05 owns 100050–100061; do not reuse those IDs or change P05 Host Isolation rule 100061. Built-in Suricata rule 86601 is the parent for the P06 Suricata detections. Keep P06 Active Response disabled.
 
-1. Validate XML structure.
-2. Run `/var/ossec/bin/wazuh-analysisd -t` on the Manager.
-3. Test positive, negative and boundary records using `wazuh-logtest`.
-4. Confirm a fresh source-side event.
-5. Confirm Agent collection and Manager receipt.
-6. Confirm the exact custom alert in `alerts.json`.
-
-Built-in Suricata rule `86601` is the current parent for P06 Suricata alert rules. Do not edit factory Wazuh rules. Keep response disabled until the separate response policy has been accepted.
+Validation: check XML, run wazuh-analysisd -t on the Manager, test positive/negative/boundary inputs with wazuh-logtest, verify fresh source events, confirm Agent collection and Manager receipt, then confirm the expected alert. Built-in parsing is preferred; do not edit factory rules.
