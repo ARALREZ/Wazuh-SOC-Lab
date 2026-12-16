@@ -1,0 +1,2 @@
+{"id.orig_h":"192.168.122.112","id.orig_p":45679,"id.resp_h":"192.168.122.208","id.resp_p":22,"proto":"tcp","community_id":"1:UQI/BmXSF3oD87YF7t8Mtw23f2g="}
+{"event_type":"ssh","src_ip":"192.168.122.112","src_port":45679,"dest_ip":"192.168.122.208","dest_port":22,"proto":"TCP","community_id":"1:UQI/BmXSF3oD87YF7t8Mtw23f2g="}
