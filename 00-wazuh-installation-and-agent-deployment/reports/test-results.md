@@ -1,6 +1,6 @@
 # Project 00 — Baseline Test Results
 
-**Report date:** 2026-12-04 (current closeout addendum; historical sections retain their original dates)
+**Report date:** 2026-12-17 (historical sections retain their original dates)
 **Repository revision observed before this validation:** `4cfac83161b2b07ddb8e9b7ab42a66db7ed1ea52`  
 **Environment:** Wazuh 4.14.10-1; Ubuntu Server/Endpoint 24.04.5 LTS  
 **Overall result:** PASS — baseline deployment validated
@@ -184,3 +184,112 @@ infrastructure baseline, live FIM telemetry, staged backup/restore and
 baseline-checker regression scope. This does not certify the attack-specific
 detection or Active Response projects. Documented evidence limitations are
 that no Dashboard screenshot or raw Manager baseline-checker log was archived.
+
+
+## 11. Validation results — 2026-12-17
+
+### 11.1 Live FIM
+
+**Test ID:** `p00-fim-dashboard-20261217T083700Z`
+
+| Field | Result |
+|---|---|
+| Agent | 001 / my-agent |
+| Manager | my-server |
+| FIM mode | Whodata |
+| Rule | 100030 |
+| CREATE | PASS — `added`, 08:37:03 UTC |
+| MODIFY | PASS — `modified`, 08:37:08 UTC |
+| DELETE | PASS — `deleted`, 08:43:29 UTC |
+| Manager JSONL validation | PASS — three events |
+| Agent deletion check | PASS — file absent |
+| SHA256 chain | PASS |
+
+All Manager events identify Agent 001. The audit records identify
+user `aralrez`. The modification event records a SHA256 transition;
+the delete event retains the final SHA256.
+
+Evidence: `../evidence/fim-live-2026-12-17/`.
+
+Dashboard screenshots were intentionally excluded. Manager-side
+alert generation is verified; authenticated visual Dashboard
+visibility is not claimed.
+
+### 11.2 Active configuration restore
+
+**Test ID:** `p00-active-restore-20261217T081707Z`
+
+| Check | Result |
+|---|---|
+| Original backup | PASS |
+| Controlled canary modification | PASS |
+| Active-path restore | PASS |
+| SHA256 restored | PASS |
+| File metadata | PASS |
+| Manager restart | PASS |
+| Agent 001 reconnection | PASS |
+| Central services active | PASS |
+
+The raw Manager test log was transferred to Fedora.
+
+| Copy | SHA256 |
+|---|---|
+| Original Manager log | `004cb1acce29a82cebefd4f87bb0032a9c17b6d1a7eea3380aae73219c709d90` |
+| Manager staging copy | Same |
+| Fedora repository copy | Same |
+
+The original, staging and destination hashes matched.
+
+**Scope limitation:** `/var/ossec/etc/local_internal_options.conf`
+contained comments only. No functional tuning directive was changed.
+The test validates active-path restoration and service recovery,
+not functional tuning rollback.
+
+Evidence: `../evidence/active-restore-2026-12-17/`.
+
+### 11.3 Indexer, Dashboard and API health
+
+- Authenticated Indexer API requests returned HTTP 200.
+- Cluster status: `green`.
+- Nodes: 1.
+- Active primary shards: 120.
+- Unassigned shards: 0.
+- Initializing shards: 0.
+- Pending tasks: 0.
+- Dashboard service: active.
+- Dashboard HTTPS `/`: HTTP 302.
+- Wazuh API listener: `127.0.0.1:55000`.
+- Local unauthenticated API request: HTTP 401.
+- Fedora direct TCP/55000 connection: refused.
+
+HTTP 302 establishes endpoint reachability, not authenticated
+application health. Authenticated Dashboard UI and Wazuh API plugin
+integration were not visually verified and are not claimed as PASS.
+
+Evidence:
+- `../evidence/indexer-dashboard-health-2026-12-17/`
+- `../evidence/network-hardening-2026-12-17/`
+- `infrastructure-health-2026-12-17.md`
+
+### 11.4 Overall 2026-12-17 assessment
+
+| Acceptance item | Result |
+|---|---|
+| Live FIM CREATE/MODIFY/DELETE | PASS |
+| Manager FIM alert records | PASS |
+| Agent deletion verification | PASS |
+| FIM evidence manifest and checksums | PASS — after checksum verification |
+| Active Restore | PASS — limited scope |
+| Raw Active Restore log transfer | PASS |
+| Active Restore SHA256 | PASS |
+| Authenticated Indexer health | PASS |
+| Dashboard HTTP endpoint reachability | PASS — HTTP 302 |
+| Authenticated Dashboard UI | NOT VERIFIED |
+| Dashboard API plugin integration | NOT VERIFIED |
+| Dashboard screenshots | INTENTIONALLY OMITTED |
+| Upgrade/rollback exercise | NOT EXECUTED |
+
+The 2026-12-17 results validate live FIM telemetry, active-path
+configuration restore, Manager service recovery and Indexer health.
+They do not establish authenticated visual Dashboard health or
+functional tuning rollback.

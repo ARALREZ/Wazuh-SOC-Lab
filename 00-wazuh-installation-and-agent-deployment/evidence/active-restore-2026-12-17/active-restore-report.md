@@ -18,7 +18,16 @@ The file contained only comments (320 bytes); no runtime setting was changed. Th
 - Backup file: `local_internal_options.conf.original`
 - Full test log: `test-results.log`
 
-The raw log remains on `my-server` and must be copied into this repository's evidence directory during evidence collection. Do not claim it is committed until that transfer and checksum verification are complete.
+The raw log has now been transferred to this evidence directory
+as `test-results.log`.
+
+The original Manager file, Manager staging copy and Fedora copy were
+verified against the same SHA256:
+
+`004cb1acce29a82cebefd4f87bb0032a9c17b6d1a7eea3380aae73219c709d90`.
+
+Transfer verification is recorded in
+`transfer-checksum-verification.txt`.
 
 ## Results
 

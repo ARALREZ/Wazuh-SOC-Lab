@@ -1,0 +1,69 @@
+TEST_ID=p00-active-restore-20261217T081707Z
+2026-12-17T08:17:07+00:00
+
+========== 1. ORIGINAL STATE ==========
+owner=root:wazuh mode=640 size=320
+SHA256=73252a6f47fff93d8ce62ca70a8f9196a216d5e09dc2228758fcf0b0ac77133f
+META=0:110:640:320
+
+========== 2. BACKUP ==========
+BACKUP=/var/ossec/backups/project00/active-restore-20261217T081707Z/local_internal_options.conf.original
+BACKUP_SHA256=73252a6f47fff93d8ce62ca70a8f9196a216d5e09dc2228758fcf0b0ac77133f
+[PASS] Backup verified.
+
+========== 3. CONTROLLED CANARY ==========
+MODIFIED_SHA256=4ac8e9fe7c3764e405082f4fb27a1a5dc976bb36b502b15451f141576ae31f72
+[PASS] Active file modification confirmed.
+
+========== 4. RESTORE TO ORIGINAL PATH ==========
+RESTORED_SHA256=73252a6f47fff93d8ce62ca70a8f9196a216d5e09dc2228758fcf0b0ac77133f
+RESTORED_META=0:110:640:320
+[PASS] Original active file restored.
+[PASS] SHA256 matches.
+[PASS] Ownership and permissions match.
+
+========== 5. CONFIGURATION RESTART ==========
+active
+
+========== 6. AGENT RECONNECTION ==========
+
+Wazuh agent_control. Agent information:
+   Agent ID:   001
+   Agent Name: my-agent
+   IP address: any
+   Status:     Active
+
+   Operating system:    Linux |my-agent |7.0.0-44-generic |#44~24.04.1-Ubuntu SMP PREEMPT_DYNAMIC Tue Nov 10 20:33:11 UTC 2 |x86_64
+   Client version:      Wazuh v4.14.10
+   Configuration hash:  ab73af41699f13fdd81903b5f23d8d00
+   Shared file hash:    9ddf5bbe1ad6f1a70f2b52a1f82e738c
+   Last keep alive:     1797495437
+
+   Syscheck last started at:  Thu Dec 17 08:02:17 2026
+   Syscheck last ended at:    Thu Dec 17 08:02:41 2026
+[PASS] Agent 001 Active.
+
+========== 7. FINAL SERVICE HEALTH ==========
+wazuh-manager        active
+wazuh-indexer        active
+wazuh-dashboard      active
+filebeat             active
+
+========== 8. FINAL NETWORK CHECK ==========
+LISTEN 0      128               0.0.0.0:1515       0.0.0.0:*    users:(("wazuh-authd",pid=30926,fd=6))                
+LISTEN 0      128               0.0.0.0:1514       0.0.0.0:*    users:(("wazuh-remoted",pid=31149,fd=4))              
+LISTEN 0      2048            127.0.0.1:55000      0.0.0.0:*    users:(("python3",pid=30880,fd=47))                   
+LISTEN 0      4096   [::ffff:127.0.0.1]:9200             *:*    users:(("java",pid=914,fd=622))                       
+LISTEN 0      4096   [::ffff:127.0.0.1]:9300             *:*    users:(("java",pid=914,fd=620))                       
+
+========== 9. FINAL FILE VALIDATION ==========
+73252a6f47fff93d8ce62ca70a8f9196a216d5e09dc2228758fcf0b0ac77133f  /var/ossec/etc/local_internal_options.conf
+73252a6f47fff93d8ce62ca70a8f9196a216d5e09dc2228758fcf0b0ac77133f  /var/ossec/backups/project00/active-restore-20261217T081707Z/local_internal_options.conf.original
+owner=root:wazuh mode=640 size=320
+
+========== RESULT ==========
+ACTIVE_RESTORE=PASS
+MANAGER_RESTART=PASS
+AGENT_RECONNECTED=PASS
+EVIDENCE=/var/ossec/backups/project00/active-restore-20261217T081707Z
+LOG=/var/ossec/backups/project00/active-restore-20261217T081707Z/test-results.log

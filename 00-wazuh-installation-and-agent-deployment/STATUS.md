@@ -1,8 +1,8 @@
 # Deployment Status
 
-Last updated: 2026-12-04
+Last updated: 2026-12-17
 
-**Overall status: COMPLETE — BASELINE, LIVE FIM, STAGED BACKUP/RESTORE AND REGRESSION VALIDATED; EVIDENCE LIMITATIONS DOCUMENTED (2026-12-04)**
+**Overall status: BASELINE, LIVE FIM AND ACTIVE-PATH RESTORE VALIDATED — AUTHENTICATED DASHBOARD UI/API INTEGRATION NOT VERIFIED**
 
 Project 00 acceptance scope is the deployed platform, component versions, service health, Agent enrollment/connectivity, package protection and baseline SSH event ingestion. It does not certify the custom detections or Active Response scenarios in Projects 01–04.
 
@@ -19,10 +19,10 @@ Project 00 acceptance scope is the deployed platform, component versions, servic
 | 07 | Install the Wazuh agent | COMPLETE | Agent package version and service reverified on 2026-11-21. |
 | 08 | Enroll and connect the agent | COMPLETE | Agent 001 (`my-agent`) reported `Active`; TCP/1514 connectivity passed. |
 | 09 | SSH event-ingestion smoke test | COMPLETE — LIVE INGESTION | One controlled Kali-to-Agent authentication attempt was present in the Agent journal and Manager alerts. See [SSH evidence](evidence/ssh-event-ingestion-2026-11-21.md). |
-| 10 | Real-time FIM validation | COMPLETE — LIVE | 2026-12-04 CREATE/MODIFY/DELETE received by Manager and confirmed visible in Dashboard by operator. See [live FIM evidence](evidence/fim-live-2026-12-04/evidence-manifest.md). |
-| 11 | Backup and staged restore validation | COMPLETE — STAGED | `local_internal_options.conf` backup and staged restore passed SHA256 and `cmp`; active file unchanged. |
+| 10 | Real-time FIM validation | COMPLETE — LIVE MANAGER EVENTS | 2026-12-17 CREATE/MODIFY/DELETE verified under rule 100030; screenshots intentionally excluded and authenticated Dashboard UI not claimed. See [FIM evidence](evidence/fim-live-2026-12-17/). |
+| 11 | Active configuration restore validation | COMPLETE — ACTIVE-PATH RESTORE, LIMITED SCOPE | 2026-12-17 restore, metadata, Manager restart and Agent reconnection passed; target file contained comments only. See [Active Restore evidence](evidence/active-restore-2026-12-17/). |
 | 12 | Agent baseline checker regression | COMPLETE | Fresh Agent run: 20 PASS, 0 WARN, 0 FAIL; local and remote checker SHA256 matched. |
-| 13 | Documentation and evidence synchronization | COMPLETE | Project 00 docs and evidence manifests synchronized on 2026-12-04; final diff review is part of this closeout. |
+| 13 | Documentation and evidence synchronization | COMPLETE — 2026-12-17 | Project 00 documents and evidence register reconciled with the 2026-12-17 results. |
 
 ## Current version and package-hold baseline
 
@@ -99,7 +99,7 @@ The several log records are different messages from one SSH connection, not seve
 ## Known observations and boundaries
 
 - The Manager log contained Indexer `503` and missing-index `404` messages during the initial startup window. The captured output does not establish whether those warnings continued after startup. Re-check current Manager and Indexer health if they recur; do not mark them as an active fault based only on old startup messages.
-- The current Agent configuration monitors `/opt/wazuh-fim-lab/watch` with Whodata and report-changes. The engine was observed running on 2026-11-21. No new FIM file-operation test was performed as part of this Project 00 closeout.
+- At the 2026-11-21 checkpoint, no new FIM file-operation test was performed. Subsequent live FIM tests on 2026-12-04 and 2026-12-17 are documented below.
 - The server also hosts Tracecat/Temporal containers and volumes. Preserve them.
 - Project 00 does not validate attack-specific rules or Active Response from Projects 01–04.
 ## 2026-12-04 closeout validation
@@ -142,3 +142,44 @@ FIM, staged backup/restore and checker-regression scope. This does not
 certify the detection or Active Response scenarios in Projects 01–05. The
 Dashboard confirmation is operator-reported without an archived screenshot;
 the restore test was staged and did not replace the active configuration.
+
+
+## 2026-12-17 closeout addendum
+
+### Live FIM
+
+Test `p00-fim-dashboard-20261217T083700Z` passed for CREATE,
+MODIFY and DELETE. Manager retained three rule `100030` events
+for Agent `001` in Whodata mode. Agent deletion verification passed.
+
+Evidence: `evidence/fim-live-2026-12-17/`.
+
+Dashboard screenshots were intentionally not collected. The
+authenticated UI and Dashboard-to-Wazuh-API integration remain
+unverified; HTTP 302 alone is not accepted as proof.
+
+### Active Restore
+
+Test `p00-active-restore-20261217T081707Z` passed for backup,
+controlled comment modification, active-path restoration,
+metadata verification, Manager restart and Agent reconnection.
+
+Original Manager log, Manager staging copy and Fedora copy matched
+SHA256:
+
+`004cb1acce29a82cebefd4f87bb0032a9c17b6d1a7eea3380aae73219c709d90`
+
+Scope limitation: the target file contained comments only.
+
+Evidence: `evidence/active-restore-2026-12-17/`.
+
+### Infrastructure health
+
+The authenticated Indexer check returned `green`, 120 active primary
+shards and zero unassigned shards. The API listener was restricted
+to loopback. Dashboard HTTPS returned HTTP 302.
+
+Authenticated Dashboard UI and API plugin integration were not
+visually verified. Upgrade/rollback testing was not executed.
+
+See `reports/infrastructure-health-2026-12-17.md`.

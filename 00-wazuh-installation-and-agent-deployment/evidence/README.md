@@ -47,3 +47,64 @@ Directory: [`baseline-2026-12-04/`](baseline-2026-12-04/)
 
 Contains the Agent `verify-baseline.sh` regression output (20 PASS, 0 WARN,
 0 FAIL) and the observed matching local/remote checker SHA256 record.
+
+
+## Evidence collected — 2026-12-17
+
+### Live FIM
+
+Directory: [`fim-live-2026-12-17/`](fim-live-2026-12-17/)
+
+Contains:
+
+- `manager-all-events.jsonl` — CREATE/MODIFY/DELETE Manager events.
+- `manager-create-modify.jsonl` — CREATE and MODIFY events.
+- `manager-delete.jsonl` — DELETE event.
+- `agent-operations.log` — Agent operation record.
+- `agent-delete.log` — Agent-side deletion verification.
+- `agent-final-inspection.log` — final file metadata and hash.
+- `manager-evidence-validation.txt` — Manager evidence validation result.
+- `run.env` — test identifiers and file hashes.
+- `evidence-manifest.md` and `SHA256SUMS` — inventory and checksums.
+
+Test ID: `p00-fim-dashboard-20261217T083700Z`.
+
+All three Manager events were validated under rule `100030`
+for Agent `001` in Whodata mode.
+
+Dashboard screenshots were intentionally excluded. Dashboard
+HTTP 302 is documented separately and is not treated as proof
+of authenticated UI or plugin/API integration.
+
+### Active configuration restore
+
+Directory: [`active-restore-2026-12-17/`](active-restore-2026-12-17/)
+
+Contains:
+
+- `active-restore-report.md` — test result and scope limitation.
+- `test-results.log` — raw Manager terminal log.
+- `source.sha256` — original source hash.
+- `transfer-checksum-verification.txt` — three-copy hash verification.
+- `evidence-manifest.md` and `SHA256SUMS` — inventory and checksums.
+
+Test ID: `p00-active-restore-20261217T081707Z`.
+
+Original Manager, Manager staging and Fedora destination SHA256
+values matched.
+
+The tested configuration file contained comments only. This is
+active-path restore evidence, not functional tuning rollback evidence.
+
+### Indexer and Dashboard health
+
+Directory: [`indexer-dashboard-health-2026-12-17/`](indexer-dashboard-health-2026-12-17/)
+
+Contains the authenticated Indexer health result, Dashboard HTTP
+reachability result and documented limitations.
+
+### API exposure
+
+Directory: [`network-hardening-2026-12-17/`](network-hardening-2026-12-17/)
+
+Contains the API loopback bind and remote access verification.

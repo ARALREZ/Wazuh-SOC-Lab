@@ -62,7 +62,7 @@ The historical FIM test from 2026-11-10 confirmed Manager-side alert generation 
 4. Keep the Wazuh central components on exactly the same release version. Keep the Agent at the same version as the Manager for this lab. Wazuh compatibility permits a Manager newer than an Agent, but not an older Manager.
 5. Package holds and the disabled Wazuh APT source prevent routine package upgrades. They do not replace a planned, coordinated upgrade procedure.
 6. Treat Project 00 as the infrastructure baseline. Custom detection logic and Active Response acceptance tests remain in their scenario projects.
-## Latest validation — 2026-12-04
+## Historical validation — 2026-12-04
 
 The Project 00 closeout validation was completed on 2026-12-04.
 
@@ -120,3 +120,65 @@ service restart was performed. See
 Historical baseline evidence dated 2026-11-21 and historical FIM evidence
 dated 2026-11-10 are retained and should be read as historical snapshots,
 not as the latest validation result.
+
+
+## Latest validation — 2026-12-17
+
+### Live FIM — CREATE, MODIFY and DELETE
+
+Test ID: `p00-fim-dashboard-20261217T083700Z`
+
+- Agent: `001` / `my-agent` / `192.168.122.208`.
+- Manager: `my-server` / `192.168.122.178`.
+- Monitored path: `/opt/wazuh-fim-lab/watch/p00-fim-dashboard-20261217T083700Z.txt`.
+- Detection rule: `100030`.
+- FIM mode: Whodata.
+- CREATE: `added`, 08:37:03 UTC.
+- MODIFY: `modified`, 08:37:08 UTC.
+- DELETE: `deleted`, 08:43:29 UTC.
+
+All three Manager events were retained in JSONL. Manager evidence
+validation returned PASS, and the Agent-side deletion verification
+confirmed that the test file no longer existed.
+
+Evidence: [FIM evidence package](evidence/fim-live-2026-12-17/).
+
+Dashboard screenshots were intentionally excluded. The retained
+evidence establishes Manager-side alert generation, not authenticated
+visual Dashboard verification.
+
+### Active configuration restore
+
+Test ID: `p00-active-restore-20261217T081707Z`
+
+The active configuration file was backed up, modified using a
+temporary comment canary, restored to its original path and verified.
+
+Original, Manager staging and Fedora destination log SHA256:
+
+`004cb1acce29a82cebefd4f87bb0032a9c17b6d1a7eea3380aae73219c709d90`
+
+Manager restart and Agent 001 reconnection passed.
+
+**Limitation:** the target file contained comments only. This validates
+active-path restoration and service recovery, not recovery of a changed
+functional tuning directive.
+
+Evidence: [Active Restore package](evidence/active-restore-2026-12-17/).
+
+### Indexer, Dashboard and API health
+
+The authenticated Indexer checks returned cluster status `green`,
+120 active primary shards and zero unassigned shards.
+
+The Wazuh API was bound to `127.0.0.1:55000`. Local unauthenticated
+access returned HTTP 401, while direct Fedora access was refused.
+Dashboard HTTPS returned HTTP 302.
+
+HTTP 302 is evidence of endpoint reachability only. Authenticated
+Dashboard UI and Wazuh API plugin health are not claimed as verified.
+
+Evidence:
+- [Indexer and Dashboard health](evidence/indexer-dashboard-health-2026-12-17/).
+- [API exposure verification](evidence/network-hardening-2026-12-17/).
+- [Infrastructure health report](reports/infrastructure-health-2026-12-17.md).
