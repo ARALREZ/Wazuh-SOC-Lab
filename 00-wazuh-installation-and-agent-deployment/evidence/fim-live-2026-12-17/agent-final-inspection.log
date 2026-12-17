@@ -1,0 +1,28 @@
+TEST_ID=p00-fim-dashboard-20261217T083700Z
+DATE_UTC=2026-12-17T08:39:50+00:00
+HOST=my-agent
+FILE=/opt/wazuh-fim-lab/watch/p00-fim-dashboard-20261217T083700Z.txt
+
+========== FILE METADATA ==========
+  File: /opt/wazuh-fim-lab/watch/p00-fim-dashboard-20261217T083700Z.txt
+  Size: 190       	Blocks: 8          IO Block: 4096   regular file
+Device: 253,2	Inode: 1312213     Links: 1
+Access: (0664/-rw-rw-r--)  Uid: ( 1000/ aralrez)   Gid: ( 1000/ aralrez)
+Access: 2026-12-17 09:37:08.754643796 +0100
+Modify: 2026-12-17 09:37:08.747643703 +0100
+Change: 2026-12-17 09:37:08.747643703 +0100
+ Birth: 2026-12-17 09:37:03.704576835 +0100
+
+========== CURRENT SHA256 ==========
+a550f7955945f686dfd6288731cd95f49197532f19dedbcd087a84caca7e5299  /opt/wazuh-fim-lab/watch/p00-fim-dashboard-20261217T083700Z.txt
+
+========== CONTENT ==========
+TEST_ID=p00-fim-dashboard-20261217T083700Z
+OPERATION=CREATE
+CREATED_AT=2026-12-17T08:37:03+00:00
+OPERATION=MODIFY
+MODIFIED_AT=2026-12-17T08:37:08+00:00
+CONTENT=Controlled P00 FIM validation
+
+========== AGENT SERVICE ==========
+active

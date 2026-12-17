@@ -1,6 +1,6 @@
 # Network Exposure and Hardening — Project 00
 
-**Purpose:** document the expected listeners and restrict the Wazuh Server API to the local host when the Dashboard is its only API client.
+**Purpose:** document expected listeners and restrict the Wazuh Server API to the local host when the Dashboard is its only API client.
 
 ## Observed lab baseline (2026-11-21)
 
@@ -15,15 +15,23 @@
 
 The 2026-11-21 diagnostic showed the API reachable from Fedora at `192.168.122.178:55000`, with IPv4 INPUT policy `ACCEPT`, no INPUT rules and UFW inactive. This proves reachability from the Fedora/libvirt host path; it does not establish Internet exposure.
 
-The Dashboard API configuration points to `https://127.0.0.1:55000`. No non-documentation references to port 55000 were found in tracked repository files at the time of review. Direct API access from Fedora will therefore be replaced by an SSH tunnel, unless an additional client is explicitly identified.
+The Dashboard API configuration points to `https://127.0.0.1:55000`. Direct API access from Fedora should therefore use an SSH tunnel, not a non-loopback listener.
 
 ## Restrict the API to loopback
 
-**Change only after confirming there is no required non-local API client.** This restarts `wazuh-manager`, briefly interrupting Manager processing and Agent connectivity. Use a maintenance window and keep an SSH session to the Manager open.
+The intended active setting is:
 
-### 1. Back up the API configuration
+```yaml
+host: ['127.0.0.1']
+```
 
-On `my-server`:
+The Manager's active configuration was already set to this value at the start of the 2026-12-17 verification. The 2026-12-17 session verified the effective listener and remote inaccessibility; it did not perform the original bind edit during this session. The original change date and a corresponding API configuration backup were not established by this verification record.
+
+### Historical change procedure
+
+**Only change after confirming there is no required non-local API client.** This restarts `wazuh-manager`, briefly interrupting Manager processing and Agent connectivity. Use a maintenance window and keep an SSH session to the Manager open.
+
+On `my-server`, back up the API configuration:
 
 ```bash
 sudo install -d -o root -g root -m 0700 /var/ossec/backups/project00
@@ -35,53 +43,43 @@ sudo sha256sum /var/ossec/api/configuration/api.yaml \
   "/var/ossec/backups/project00/api.yaml.pre-loopback-${TS}"
 ```
 
-### 2. Change the host setting precisely
+Edit only the expected host setting, validate the exact file state, restart the Manager, then verify local and remote behavior. Do not copy a generic full configuration over the existing file.
 
-The current file has a single commented default line `# host: ['0.0.0.0', '::']`. The following edit refuses to continue if that exact expected state has changed:
+Do not flush iptables/nftables, change the default INPUT policy, or alter Docker-managed chains as part of this task.
 
-```bash
-sudo python3 - <<'PY'
-from pathlib import Path
-p = Path('/var/ossec/api/configuration/api.yaml')
-s = p.read_text(encoding='utf-8')
-old = "# host: ['0.0.0.0', '::']"
-new = "host: ['127.0.0.1']"
-if s.count(old) != 1:
-    raise SystemExit(f'REFUSED: expected exactly one default host line, found {s.count(old)}')
-p.write_text(s.replace(old, new, 1), encoding='utf-8')
-print('Updated API bind to 127.0.0.1')
-PY
+## Verification record — 2026-12-17
 
-sudo grep -nE '^[[:space:]]*host:|^[[:space:]]*port:' \
-  /var/ossec/api/configuration/api.yaml
-```
+**Host:** `my-server` (`192.168.122.178`)
+**Remote verification host:** Fedora
+**API configuration:** `/var/ossec/api/configuration/api.yaml`
 
-### 3. Apply and verify
+### Observed configuration and listener
 
-```bash
-sudo systemctl restart wazuh-manager
-sudo systemctl is-active wazuh-manager
-sudo /var/ossec/bin/wazuh-control status | grep -E 'wazuh-apid|wazuh-remoted|wazuh-analysisd'
-sudo ss -lntp | grep ':55000'
+- Active setting: `host: ['127.0.0.1']`.
+- Current API configuration SHA256: `438441b9b7066db7f3f99559bc224238d3c53e39377de173e535071142fc7752`.
+- Listener: `127.0.0.1:55000` only; no wildcard IPv4/IPv6 listener was shown by `ss`.
+- Local unauthenticated API request: HTTP `401` (expected without credentials; confirms the local listener responds).
+- Manager LAN address request `https://192.168.122.178:55000/`: curl HTTP `000` / connection refused.
+- Fedora `nc -zvw3 192.168.122.178 55000`: `Connection refused`.
+- Dashboard API configuration: `url: https://127.0.0.1`, `port: 55000`.
+- Fedora to Dashboard TCP/443: connected; HTTPS `/` returned HTTP `302`.
+- After the active-restore Manager restart, `wazuh-manager` was active and Agent `001` was `Active`.
 
-# Expected: API answers locally; HTTP 401 is normal without credentials.
-curl -k -sS --connect-timeout 3 -o /dev/null \
-  -w 'loopback HTTP %{http_code}\n' https://127.0.0.1:55000/
+### Acceptance status
 
-# Expected: no listener on the Manager's LAN address.
-curl -k -sS --connect-timeout 3 -o /dev/null \
-  -w 'LAN HTTP %{http_code}\n' https://192.168.122.178:55000/ || true
-```
+- [x] API listener bound to `127.0.0.1:55000` only.
+- [x] No wildcard listener observed on TCP/55000.
+- [x] Local API responds (HTTP 401 without credentials).
+- [x] Fedora cannot directly connect to Manager TCP/55000.
+- [x] Dashboard HTTPS is reachable from Fedora and returns HTTP 302.
+- [x] Agent 001 returned to `Active` after the Manager restart.
+- [ ] Dashboard's authenticated API/plugin health explicitly confirmed in the UI.
+- [ ] API configuration backup path and backup SHA256 archived.
+- [ ] Rollback backup path and restore verification archived.
 
-Then from Fedora:
+**Interpretation:** current API exposure is restricted to loopback for the tested Fedora/libvirt path. This is not proof of Internet exposure before the change, nor proof that every possible network path is blocked. No firewall changes were performed. The API configuration file SHA256 above is the current file hash, not a backup hash.
 
-```bash
-nc -zvw3 192.168.122.178 55000
-```
-
-Expected: connection fails. Dashboard should remain accessible on `https://192.168.122.178` and its API connection remains local.
-
-### 4. Direct API administration from Fedora (when needed)
+## Direct API administration from Fedora
 
 Use an SSH tunnel rather than exposing TCP/55000:
 
@@ -89,11 +87,11 @@ Use an SSH tunnel rather than exposing TCP/55000:
 ssh -N -L 55000:127.0.0.1:55000 aralrez@192.168.122.178
 ```
 
-Keep that SSH session open. In another Fedora terminal, use `https://127.0.0.1:55000`.
+Keep the SSH session open. In another Fedora terminal, use `https://127.0.0.1:55000`.
 
 ## Rollback
 
-Use the exact backup path printed during step 1:
+Use the exact backup path printed when the backup was created:
 
 ```bash
 sudo cp -a /var/ossec/backups/project00/api.yaml.pre-loopback-TIMESTAMP \
@@ -103,15 +101,4 @@ sudo systemctl is-active wazuh-manager
 sudo ss -lntp | grep ':55000'
 ```
 
-Do not flush iptables/nftables, change the default INPUT policy, or alter Docker-managed chains as part of this task.
-
-## Acceptance criteria
-
-- [ ] API listener is bound to `127.0.0.1:55000` only.
-- [ ] No wildcard IPv4/IPv6 listener exists on TCP/55000.
-- [ ] Local API responds (unauthenticated HTTP 401 is acceptable).
-- [ ] Fedora cannot directly connect to Manager TCP/55000.
-- [ ] Dashboard remains reachable and reports API connectivity.
-- [ ] Agent 001 returns to `Active` after the Manager restart.
-- [ ] API configuration backup and SHA256 are recorded.
-- [ ] Rollback command and backup location are recorded.
+Do not execute the placeholder command until a verified backup path exists.
