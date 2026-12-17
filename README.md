@@ -6,12 +6,12 @@ The lab is designed to demonstrate verified engineering work rather than a colle
 
 ## Project status
 
-Status snapshot: 2026-12-15. Status labels describe the repository evidence currently available; they are not a claim that every test can be reproduced on a fresh machine without following the runbooks.
+Status snapshot: 2026-12-17. Project 01 has been reconciled with its accepted validation record; other project entries retain their previously documented status. Status labels describe the repository evidence currently available; they are not a claim that every test can be reproduced on a fresh machine without following the runbooks.
 
 | ID | Project | Domain | Current status |
 |---:|---|---|---|
 | 00 | [Wazuh Installation and Agent Deployment](00-wazuh-installation-and-agent-deployment/README.md) | SOC infrastructure, manager/agent deployment, version control and baseline telemetry | Baseline validated; historical FIM evidence is explicitly qualified |
-| 01 | [SSH Brute Force Detection](01-ssh-brute-force/README.md) | SSH authentication, brute force, password spraying and IP response | Live scenarios recorded; fast/slow regression closeout and documentation reconciliation remain |
+| 01 | [SSH Brute Force Detection](01-ssh-brute-force/README.md) | SSH authentication, brute force, password spraying and IP response | **DONE** — accepted validation scope; regression and documentation closeout recorded in Project 01 |
 | 02 | [Web Attack Detection](02-web-attack-detection/README.md) | HTTP attack-pattern detection, correlation and endpoint firewall response | Lab validation recorded; final evidence/documentation reconciliation remains |
 | 03 | [FIM and System Tampering](03-fim-system-tampering/README.md) | File integrity, Who-data, persistence detection and controlled quarantine | Quarantine regression recorded as 19 PASS; automated Active Response is a planned extension, not yet accepted |
 | 04 | [Linux Credential Access](04-Linux-Credential-Access/README.md) | Auditd, `/etc/shadow` access detection and constrained account response | Live lab validation and 8/8 regression recorded |
@@ -76,7 +76,7 @@ Custom rule IDs are reserved by project. Do not copy a rule ID from an old scena
 
 | Project | Reserved range | Existing / planned use |
 |---|---:|---|
-| 01 — SSH | `100001–100019` | Existing rules `100001–100005`, `100010` |
+| 01 — SSH | `100001–100019` | Existing rules `100001–100005`, `100010`; internal `no_log` correlation anchor `100011` |
 | 02 — Web | `100020–100029` | Existing rules `100020–100029` |
 | 03 — FIM | `100030–100039` | Existing rules `100030–100037`; `100038` reserved for a narrowly scoped automated-quarantine canary after review |
 | 04 — Linux Credential Access | `100040–100049` | Existing rules `100040–100042` |
@@ -162,7 +162,7 @@ A project may be labelled `COMPLETE` only when:
 
 1. Finish Project 05 correlation acceptance and controlled manual quarantine; keep Active Response disabled until safety gates pass.
 2. Complete Project 03 final regression/evidence reconciliation and review the separate canary-only response plan.
-3. Reconcile the remaining Project 01 and Project 02 regression/evidence documentation.
+3. Reconcile the remaining Project 02 regression/evidence documentation; Project 01 is closed within its accepted validation scope.
 4. Build Project 06 Network Security Monitoring, then Project 07 Linux Privilege Escalation Detection.
 5. Continue with Project 08 Container and Runtime Security and Project 09 Identity and Access Management Security.
 6. Build Project 10 Cloud Security Monitoring, Project 11 Vulnerability Management and Project 12 API Security.

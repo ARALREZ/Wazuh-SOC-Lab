@@ -103,7 +103,8 @@ Manager: `my-server`, `192.168.122.178`.
 
 ## 6. Active Response and Firewall
 
-All three response-enabled SSH rules use `firewall-drop`, `location=local` and a 600-second timeout.
+All three response-enabled SSH rules use `firewall-drop`,
+`location=local` and a 600-second timeout.
 
 | Check | 100002 | 100004 | 100005 |
 |---|---|---|---|
@@ -115,13 +116,80 @@ All three response-enabled SSH rules use `firewall-drop`, `location=local` and a
 | TCP/22 reachable after expiry | PASS | PASS | PASS |
 | SSH access restored | PASS | PASS | PASS |
 
-The 100002 recovery test on 2026-12-06 confirmed TCP/22 availability and successful SSH authentication from Kali after the block expired.
+The matrix above preserves the accepted operational result for each
+trigger. The evidence map below identifies which retained artifacts
+can be tied to each trigger and which stages are represented only
+by the accepted report result.
 
-The 100004 test used five different usernames with invalid passwords.
+### 6.1 Rule 100002 — confirmed SSH brute force
 
-The 100005 scenario used three failed SSH attempts followed by a valid login. Five failed attempts were not used for this scenario.
+**Scenario:** repeated failed SSH authentication for the same
+username from Kali `192.168.122.112`.
 
-The configured timeout was not shortened for the final validation.
+Retained, rule-identifiable material:
+
+- [`evidence/100002_brute_force.png`](../evidence/100002_brute_force.png)
+  shows the `100002` trigger and the subsequent `651` response event.
+- [`evidence/active_responses_log.png`](../evidence/active_responses_log.png)
+  contains `add` and `delete` payloads with alert rule ID
+  `100002`.
+- [`evidence/iptables_drop.png`](../evidence/iptables_drop.png)
+  contains the `100002` firewall-drop execution, DROP state and
+  cleanup record.
+- [Dedicated 100002 live-cycle note](../evidence/active-response/live-20261205/100002/README.md)
+  preserves the 2026-12-05 initial observation and 2026-12-06
+  recovery follow-up.
+
+**Capture boundary:** the dedicated `live-20261205/100002/` note
+and the root-level screenshots from 2026-11-12 are separate capture
+sets. They are not represented as one test run.
+
+### 6.2 Rule 100004 — password spraying
+
+**Scenario:** five different usernames from one source IP within
+300 seconds. The retained screenshot shows:
+
+- `100004` — SSH Password Spraying from
+  `192.168.122.112`, displayed at 2026-12-06 20:55:33.798.
+- `651` — Host Blocked by firewall-drop Active Response, displayed
+  at 2026-12-06 20:55:35.742.
+
+Evidence: [`evidence/100004-password-spraying.png`](../evidence/100004-password-spraying.png)
+and [dedicated 100004 evidence index](../evidence/active-response/by-rule/100004/README.md).
+
+**Capture boundary:** the retained screenshot directly associates
+the trigger with the subsequent Wazuh `651` Active Response event.
+It does not independently display the rule-specific firewall DROP,
+automatic `delete` or post-expiry SSH recovery. Those outcomes
+remain recorded as PASS in the accepted matrix above; dedicated
+per-run artifacts for these stages are not currently retained.
+
+### 6.3 Rule 100005 — successful login after suspicious failures
+
+**Scenario:** three failed SSH attempts followed by a valid login
+for the same source IP and username.
+
+Retained, rule-identifiable material:
+
+- [`evidence/100005_critical.png`](../evidence/100005_critical.png)
+  shows the `100005` critical alert and a subsequent `651`
+  Active Response event.
+- [`evidence/active_responses_log.png`](../evidence/active_responses_log.png)
+  includes an Active Response `add` payload with alert rule ID
+  `100005`.
+- [`evidence/iptables_drop_kali.png`](../evidence/iptables_drop_kali.png)
+  includes the `100005` add payload and source-IP firewall DROP state.
+- [Dedicated 100005 evidence index](../evidence/active-response/by-rule/100005/README.md).
+
+**Capture boundary:** a dedicated rule `100005` `delete` record
+and post-expiry SSH recovery capture are not present in the retained
+material. Those outcomes remain recorded as PASS in the accepted
+matrix above, but are not independently demonstrated by a
+rule-specific artifact in the repository.
+
+The screenshots are historical captures. This documentation
+reconciliation did not rerun SSH attacks, Active Response, firewall
+or recovery tests and did not modify the operational configuration.
 
 ## 7. Evidence
 
@@ -144,7 +212,9 @@ Active Response screenshots:
 Additional validation material:
 
 - `evidence/validation-20261205/`
-- `evidence/active-response/live-20261205/100002/`
+- `evidence/active-response/live-20261205/100002/README.md` — rule 100002.
+- `evidence/active-response/by-rule/100004/README.md` — rule 100004.
+- `evidence/active-response/by-rule/100005/README.md` — rule 100005.
 
 See `evidence/README.md` for the evidence register.
 
