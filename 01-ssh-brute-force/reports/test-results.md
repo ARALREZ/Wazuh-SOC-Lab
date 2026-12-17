@@ -155,7 +155,7 @@ sets. They are not represented as one test run.
   at 2026-12-06 20:55:35.742.
 
 Evidence: [`evidence/100004-password-spraying.png`](../evidence/100004-password-spraying.png)
-and [dedicated 100004 evidence index](../evidence/active-response/live-20261205/100004/README.md).
+and [dedicated 100004 evidence index](../evidence/active-response/by-rule/100004/README.md).
 
 **Capture boundary:** the retained screenshot directly associates
 the trigger with the subsequent Wazuh `651` Active Response event.
@@ -179,7 +179,7 @@ Retained, rule-identifiable material:
   `100005`.
 - [`evidence/iptables_drop_kali.png`](../evidence/iptables_drop_kali.png)
   includes the `100005` add payload and source-IP firewall DROP state.
-- [Dedicated 100005 evidence index](../evidence/active-response/live-20261205/100005/README.md).
+- [Dedicated 100005 evidence index](../evidence/active-response/by-rule/100005/README.md).
 
 **Capture boundary:** a dedicated rule `100005` `delete` record
 and post-expiry SSH recovery capture are not present in the retained
@@ -213,8 +213,8 @@ Additional validation material:
 
 - `evidence/validation-20261205/`
 - `evidence/active-response/live-20261205/100002/README.md` — rule 100002.
-- `evidence/active-response/live-20261205/100004/README.md` — rule 100004.
-- `evidence/active-response/live-20261205/100005/README.md` — rule 100005.
+- `evidence/active-response/by-rule/100004/README.md` — rule 100004.
+- `evidence/active-response/by-rule/100005/README.md` — rule 100005.
 
 See `evidence/README.md` for the evidence register.
 

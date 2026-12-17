@@ -56,8 +56,8 @@ retained artifacts are recorded below.
 | Trigger | Scenario-specific evidence | Active Response evidence retained |
 |---|---|---|
 | `100002` — brute force | [`100002_brute_force.png`](100002_brute_force.png) | [Per-trigger record](active-response/live-20261205/100002/README.md), [AR log capture](active_responses_log.png), [firewall capture](iptables_drop.png). The root-level captures contain rule `100002` add/delete and firewall DROP details. |
-| `100004` — password spraying | [`100004-password-spraying.png`](100004-password-spraying.png) | [Per-trigger record](active-response/live-20261205/100004/README.md). The screenshot shows rule `100004` followed by the Wazuh `651` Active Response event; it does not show a rule-specific firewall/delete/recovery trace. |
-| `100005` — successful login after failures | [`100005_critical.png`](100005_critical.png) | [Per-trigger record](active-response/live-20261205/100005/README.md), [AR log capture](active_responses_log.png), [firewall capture](iptables_drop_kali.png). These captures show the `100005` add and DROP state; a dedicated per-rule delete/recovery capture is not retained. |
+| `100004` — password spraying | [`100004-password-spraying.png`](100004-password-spraying.png) | [Per-trigger record](active-response/by-rule/100004/README.md). The screenshot shows rule `100004` followed by the Wazuh `651` Active Response event; it does not show a rule-specific firewall/delete/recovery trace. |
+| `100005` — successful login after failures | [`100005_critical.png`](100005_critical.png) | [Per-trigger record](active-response/by-rule/100005/README.md), [AR log capture](active_responses_log.png), [firewall capture](iptables_drop_kali.png). These captures show the `100005` add and DROP state; a dedicated per-rule delete/recovery capture is not retained. |
 
 ### Evidence attribution boundaries
 
