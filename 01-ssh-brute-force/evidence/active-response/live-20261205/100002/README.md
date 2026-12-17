@@ -43,3 +43,32 @@ The final operational result is recorded in
 The original 5 December observations are retained as historical
 evidence and are not rewritten as though they were captured
 during the later recovery test.
+
+
+## Evidence linkage — repository review 2026-12-17
+
+The root-level screenshots contain a separate, rule-identifiable
+capture from 2026-11-12:
+
+- [`100002_brute_force.png`](../../../100002_brute_force.png)
+  shows the rule `100002` alert at approximately 18:43:09 and the
+  subsequent Wazuh `651` Active Response event.
+- [`active_responses_log.png`](../../../active_responses_log.png)
+  includes Active Response `add` and `delete` payloads whose alert
+  rule ID is `100002`.
+- [`iptables_drop.png`](../../../iptables_drop.png) shows the
+  `100002` firewall-drop execution, firewall DROP state and the
+  later delete/cleanup record.
+
+These 2026-11-12 screenshots are not the same capture set as the
+2026-12-05 test-cycle record described above. They are retained as
+a separate historical response trace and are not assigned the
+2026-12-05 test date.
+
+[`ar_blocked_ip.png`](../../../ar_blocked_ip.png) is not used as
+rule-specific proof because it does not display a trigger ID or
+test timestamp.
+
+The accepted overall result remains recorded in
+[`reports/test-results.md`](../../../../reports/test-results.md).
+No operational test was rerun during this documentation review.

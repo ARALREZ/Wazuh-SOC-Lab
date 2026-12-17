@@ -2,7 +2,7 @@
 
 **Project:** SSH Brute Force Detection & Active Response
 **Environment:** Wazuh 4.14.10-1
-**Last reviewed:** 2026-12-06
+**Last reviewed:** 2026-12-17 (repository evidence traceability review; no operational test was rerun)
 
 ## 1. Evidence policy
 
@@ -33,19 +33,13 @@ or audit evidence.
 
 ## 3. Active Response evidence
 
-| File | Evidence purpose | Repository status |
-|---|---|---|
-| `active_responses_log.png` | Agent Active Response log | Present |
-| `ar_blocked_ip.png` | Blocked SSH connection from Kali | Present |
-| `iptables_drop.png` | Firewall DROP rule on Agent | Present |
-| `iptables_drop_kali.png` | Additional firewall-related screenshot | Present |
-
-The live response policy is configured for rules `100002`,
-`100004` and `100005`, each with a 600-second timeout.
+The configured response policy applies to rules `100002`, `100004`
+and `100005`, each using `firewall-drop`, `location=local` and
+a 600-second timeout.
 
 The accepted operational response sequence is:
 
-1. Manager alert.
+1. Manager alert for the trigger rule.
 2. Active Response `add`.
 3. Actual firewall DROP.
 4. New TCP/22 connection blocked.
@@ -53,11 +47,48 @@ The accepted operational response sequence is:
 6. Firewall rule removal.
 7. TCP/22 and SSH access restored.
 
-This sequence has been validated for rules `100002`, `100004`
-and `100005`.
+The accepted test report records PASS for all seven checks for all
+three triggers. Per-trigger evidence indexes and the limits of the
+retained artifacts are recorded below.
 
-The report in `reports/test-results.md` contains the accepted
-per-rule operational test summary.
+### Per-trigger evidence map
+
+| Trigger | Scenario-specific evidence | Active Response evidence retained |
+|---|---|---|
+| `100002` — brute force | [`100002_brute_force.png`](100002_brute_force.png) | [Per-trigger record](active-response/live-20261205/100002/README.md), [AR log capture](active_responses_log.png), [firewall capture](iptables_drop.png). The root-level captures contain rule `100002` add/delete and firewall DROP details. |
+| `100004` — password spraying | [`100004-password-spraying.png`](100004-password-spraying.png) | [Per-trigger record](active-response/live-20261205/100004/README.md). The screenshot shows rule `100004` followed by the Wazuh `651` Active Response event; it does not show a rule-specific firewall/delete/recovery trace. |
+| `100005` — successful login after failures | [`100005_critical.png`](100005_critical.png) | [Per-trigger record](active-response/live-20261205/100005/README.md), [AR log capture](active_responses_log.png), [firewall capture](iptables_drop_kali.png). These captures show the `100005` add and DROP state; a dedicated per-rule delete/recovery capture is not retained. |
+
+### Evidence attribution boundaries
+
+- `100002_brute_force.png`, `active_responses_log.png` and
+  `iptables_drop.png` contain matching rule `100002` event/response
+  material from the 2026-11-12 capture. The directory
+  `active-response/live-20261205/100002/` is a separate 2026-12-05
+  test-cycle record with a 2026-12-06 follow-up; these capture sets are
+  not represented as one test run.
+- `100004-password-spraying.png` shows the rule `100004` alert and a
+  subsequent `651` event described as
+  `Host Blocked by firewall-drop Active Response`. No retained
+  per-run artifact independently shows the rule-specific firewall
+  DROP, automatic `delete` and restored SSH access for this trigger.
+- `100005_critical.png` shows the `100005` alert and subsequent
+  `651` event. `active_responses_log.png` includes an Active Response
+  `add` payload with rule ID `100005`, and
+  `iptables_drop_kali.png` shows the associated source-IP DROP state.
+  A dedicated `100005` `delete` and post-expiry SSH recovery record
+  is not present in the retained screenshots.
+- `ar_blocked_ip.png` has no visible trigger rule ID or test timestamp.
+  It is generic supplementary evidence and is not assigned exclusively
+  to any one of the three triggers.
+- The full BLOCK / DELETE / recovery result remains the accepted result
+  recorded in [the test report](../reports/test-results.md#6-active-response-and-firewall).
+  The limitations above describe the granularity of the retained
+  per-trigger artifacts; they do not silently downgrade or fabricate
+  the historical test result.
+
+The live response policy is configured for rules `100002`,
+`100004` and `100005`, each with a 600-second timeout.
 
 ## 4. Regression evidence
 
