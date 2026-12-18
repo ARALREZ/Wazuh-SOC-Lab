@@ -1,7 +1,8 @@
 # Project 02 — Test Results and Operational Validation
 
 **Report date:** 2026-12-09
-**Project status:** Operational validation completed; local evidence synchronization and final Git audit pending
+**Documentation status synchronized:** 2026-12-18
+**Project status:** COMPLETE — operational validation and evidence published
 **Wazuh baseline:** 4.14.10-1 (installation and package baseline: Project 00)
 
 ## 1. Environment
@@ -53,19 +54,24 @@ These detections identify request patterns in Apache telemetry. They do not prov
 
 Rule `100028` classifies the Fedora source at level 3. Project 02's custom exclusions are scoped to its own custom rules; they do not globally disable native Wazuh web rules. Native IDs such as `31508` and `31106` must not be presented as custom Project 02 detections.
 
-## 4. Fast regression results
+## 4. Final fast regression results — 2026-12-09
 
-The Project 02 handoff records this fast `wazuh-logtest` result:
+The final Project 02 all-suite regression was executed on `my-server` using `/var/ossec/bin/wazuh-logtest`.
 
-| Scenarios | PASS | FAIL | Result |
-|---:|---:|---:|---|
-| 16 | 16 | 0 | PASS |
+| Suite | Scenarios | PASS | FAIL | Result | Exit code |
+|---|---:|---:|---:|---|---:|
+| `all` | 19 | 19 | 0 | PASS | 0 |
 
-The suite exercises individual detections, benign/negative traffic, scanner correlation, web-attack correlation, scanner-then-attack ordering and source-IP separation.
+Evidence:
 
-The fast suite validates synthetic rule matching in `wazuh-logtest`. It does not validate real elapsed time in a running Manager, live Apache ingestion, firewall changes, blocked TCP/HTTP connections or automatic timeout expiry.
+- Output: `evidence/regression/live-20261209/final-regression.log`
+- Manifest: `evidence/regression/live-20261209/SHA256SUMS`
+- Test script SHA-256: `d28a97efda3427a601471ba35888a61792eabd1fc15db8cadab16f25eb624151`
+- Output SHA-256: `6ca6da9c59e52e9bb5547f6294daaf4322dcad00b286f8d30d7f8f08514be6ae`
 
-**Current-worktree qualification:** the Fedora worktree contains changes to `scanner-4-requests.log`, `scanner-5-requests.log` and `test_web_rules.py`. The 16/16 result above is the previously recorded handoff result, not a fresh result for those modified files. Re-run the current fast suite (and preferably the extended suite) on the Manager before committing those changes.
+The 19 scenarios cover individual detections, benign/negative traffic, scanner correlation, repeated same-technique and mixed web-attack correlation, scanner-then-attack ordering, source-IP separation and trusted-source exclusions.
+
+The fast suite validates synthetic rule matching only. It does not validate real elapsed time in a running Manager, live Apache ingestion, firewall changes, blocked TCP/HTTP connections or automatic timeout expiry. The `attack-outside-180s.log` fixture remains MANUAL; the separate live negative-correlation test is documented in Section 6.
 
 ## 5. Live Active Response — 2026-12-08
 
@@ -154,7 +160,7 @@ The existing repository PNGs are indexed in `evidence/README.md`. The 2026-12-08
 
 The archived Manager source was `/var/ossec/logs/alerts/2026/Dec/ossec-alerts-08.json`. Its exported JSONL contains exactly six records: one `100026`, one `100027`, two `651` and two `652`. The first search against the current `alerts.json` returned no matching records; that empty search output is retained separately to document the log-rotation issue.
 
-SHA-256 manifests were generated and verified locally for both new evidence groups. At the time this report was prepared, these new evidence files were present in the local working tree and still required the final local Git synchronization/push step.
+The GitHub `main` inventory was checked on 2026-12-18. The Active Response text bundle, the negative-live test bundle, the final regression log and all three SHA-256 manifests are present in their documented repository paths. The earlier statement that these files still awaited local Git synchronization/push is superseded. The manifest files are published evidence; their original local verification is recorded in the 2026-12-09 handoff.
 
 ## 8. Limitations and interpretation
 
@@ -168,14 +174,14 @@ SHA-256 manifests were generated and verified locally for both new evidence grou
 ## 9. Overall assessment
 
 - Custom detections `100020–100029`: operator-confirmed live PASS.
-- Fast `wazuh-logtest` regression: 16/16 PASS in the supplied handoff; current local test modifications require a fresh run.
+- Final all-suite `wazuh-logtest` regression: 19/19 PASS, 0 FAIL, exit code 0; output and SHA-256 manifest are published.
 - `100026` and `100027`: 2026-12-08 correlation alerts and Agent ADD/DELETE are confirmed by the archived Manager and Agent logs.
 - Manager Active Response alerts: two `651` and two `652` records, tied to the two December 8 correlation cycles.
 - `100027`: live firewall DROP, HTTP 000 during block, automatic DELETE, no DROP after expiry and subsequent HTTP 200 confirmed.
 - `100026`: full block/restore path confirmed in the historical 2026-11-13 run; 2026-12-08 ADD/DELETE separately confirmed.
 - `100026` negative live test outside 180 seconds: four `100021` alerts, no correlation, no Active Response and no DROP.
 
-**Operational validation is complete on the evidence described above. Repository closeout remains IN PROGRESS until the local evidence/test changes are reviewed, synchronized and pushed, followed by the final Git audit.**
+**Operational validation and evidence publication are complete.** The relevant evidence directories, manifests and final 19/19 regression output are present on `main`; the documentation status is synchronized by this closeout update.
 
 ### Final regression — 2026-12-09
 

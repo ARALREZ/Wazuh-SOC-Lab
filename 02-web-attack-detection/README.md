@@ -1,7 +1,7 @@
 # Project 02 — Web Attack Detection and Active Response
 
-**Status:** IN PROGRESS — operational validation completed; repository closeout pending
-**Last updated:** 2026-12-09
+**Status:** COMPLETE — operational validation and evidence published
+**Last updated:** 2026-12-18
 **Platform:** Wazuh 4.14.10-1
 
 ## 1. Overview
@@ -70,9 +70,18 @@ Single-event detections `100021–100024` do not independently trigger firewall 
 
 ### Regression and detection
 
-The previous handoff records a 16/16 PASS fast `wazuh-logtest` regression run. This is synthetic rule-matching evidence; it does not prove wall-clock expiry, live Apache ingestion, firewall enforcement or network reachability. Live detection for the custom rule set `100020–100029` was operator-confirmed in the lab.
+The final all-suite `wazuh-logtest` regression run was executed on `my-server` on 2026-12-09.
 
-The local regression runner and two boundary fixtures have since been modified in the working tree. Their current contents must be re-run against the Manager's `wazuh-logtest` before the final Git closeout; the historical 16/16 result must not be reused as validation of those uncommitted changes.
+| Suite | Scenarios | PASS | FAIL | Exit code |
+|---|---:|---:|---:|---:|
+| `all` | 19 | 19 | 0 | 0 |
+
+Evidence: `evidence/regression/live-20261209/final-regression.log` and `evidence/regression/live-20261209/SHA256SUMS`.
+
+- Test script SHA-256: `d28a97efda3427a601471ba35888a61792eabd1fc15db8cadab16f25eb624151`
+- Regression output SHA-256: `6ca6da9c59e52e9bb5547f6294daaf4322dcad00b286f8d30d7f8f08514be6ae`
+
+This is synthetic rule-matching evidence. It does not prove wall-clock expiry, live Apache ingestion, Active Response execution, firewall enforcement or network reachability. Those are documented separately in the live evidence sections below. The `attack-outside-180s.log` fixture remains MANUAL and is not counted as a real-time test by `wazuh-logtest`.
 
 ### Active Response cycles — 2026-12-08
 

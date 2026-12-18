@@ -92,16 +92,27 @@ Live acceptance for a response cycle:
 
 A synthetic `wazuh-logtest` match does not prove any of these network/response conditions.
 
-## 6. Fast regression inventory
+## 6. Final fast regression inventory
 
-The previous handoff records a 16-case fast suite with 16 PASS and 0 FAIL. It covers:
+The final all-suite regression was executed on `my-server` on 2026-12-09.
+
+| Suite | Scenarios | PASS | FAIL | Exit code |
+|---|---:|---:|---:|---:|
+| `all` | 19 | 19 | 0 | 0 |
+
+The suite covers:
 - individual scanner, SQLi, XSS, path traversal, command-injection and suspicious-URI detections;
 - trusted benign traffic and ordinary/benign negative traffic;
 - scanner-correlation behavior below and at its configured threshold;
-- `100026` correlation and below-threshold behavior;
-- `100027` scanner/attack ordering and source-IP separation.
+- `100026` repeated same-technique and mixed-attack correlation plus below-threshold behavior;
+- `100027` scanner/attack ordering and source-IP separation;
+- trusted-source attack exclusions.
 
-The fast suite is synthetic and separate from real wall-clock tests. The two boundary fixtures and regression runner are modified in the current Fedora worktree; the updated suite must be re-run against the Manager before those changes are committed. The 2026-12-09 outside-window result is recorded independently in `reports/test-results.md` and its evidence directory.
+Actual output: `evidence/regression/live-20261209/final-regression.log`.
+Manifest: `evidence/regression/live-20261209/SHA256SUMS`.
+Output SHA-256: `6ca6da9c59e52e9bb5547f6294daaf4322dcad00b286f8d30d7f8f08514be6ae`.
+
+The fast suite is synthetic and separate from real wall-clock tests. `attack-outside-180s.log` remains a MANUAL boundary fixture; the separate live negative test with 181-second client-side spacing is recorded in `reports/test-results.md` and its evidence directory. A `wazuh-logtest` run must not be described as proof of elapsed-time behavior or Active Response execution.
 
 ## 7. Evidence references
 

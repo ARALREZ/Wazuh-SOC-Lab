@@ -2,7 +2,7 @@
 
 **Scenario:** Web Attack Detection and Active Response
 **Environment:** Wazuh 4.14.10-1
-**Register updated:** 2026-12-09
+**Register updated:** 2026-12-18
 
 ## 1. Evidence policy
 
@@ -88,7 +88,7 @@ A `wazuh-logtest` screenshot or fixture is synthetic rule-matching evidence only
 
 ## 7. Publication status
 
-The 14 existing PNGs above were present in the GitHub repository inventory. The newly collected text evidence and SHA-256 manifests were copied to the local working tree and checksum-verified on 2026-12-09. They still require the final local Git staging/commit/push step to appear on GitHub.
+The 14 existing PNGs above and the three dated text-evidence bundles below were confirmed present in the GitHub `main` inventory on 2026-12-18. The Active Response bundle, outside-window negative-live bundle and final regression output each include a published `SHA256SUMS` manifest. The earlier statement that the text evidence still awaited local staging/commit/push is obsolete.
 
 The following additional screenshots were not found in the repository inventory during this closeout:
 - `trusted-source-negative-tests.png`
