@@ -1,0 +1,16 @@
+
+Wazuh agent_control. Agent information:
+   Agent ID:   001
+   Agent Name: my-agent
+   IP address: any
+   Status:     Active
+
+   Operating system:    Linux |my-agent |7.0.0-44-generic |#44~24.04.1-Ubuntu SMP PREEMPT_DYNAMIC Tue Nov 10 20:33:11 UTC 2 |x86_64
+   Client version:      Wazuh v4.14.10
+   Configuration hash:  ab73af41699f13fdd81903b5f23d8d00
+   Shared file hash:    c8041f36ed7688dea0ab6ab17b2c94a2
+   Last keep alive:     1797806457
+
+   Syscheck last started at:  Sun Dec 20 22:30:21 2026
+   Syscheck last ended at:    Sun Dec 20 22:30:25 2026
+

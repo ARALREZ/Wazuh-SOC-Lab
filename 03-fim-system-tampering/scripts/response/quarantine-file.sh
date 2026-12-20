@@ -4,6 +4,7 @@ set -Eeuo pipefail
 WATCH_ROOT="/opt/wazuh-fim-lab/watch"
 QUARANTINE_PARENT="/var/lib/wazuh-project03"
 QUARANTINE_ROOT="${QUARANTINE_PARENT}/quarantine"
+LOCK_FILE="${QUARANTINE_PARENT}/.quarantine.lock"
 LOG_FILE="/var/log/wazuh-project03-quarantine.log"
 
 ITEM_DIR=""
@@ -20,7 +21,7 @@ usage() {
     cat <<EOF
 Usage:
   $program init
-  $program quarantine /opt/wazuh-fim-lab/watch/FILE
+  $program quarantine /opt/wazuh-fim-lab/watch/FILE [EXPECTED_SHA256]
   $program restore /var/lib/wazuh-project03/quarantine/ITEM
 
 Only regular files directly inside $WATCH_ROOT can be quarantined.
@@ -135,7 +136,7 @@ prepare_layout() {
     [[ -d "$WATCH_ROOT" && ! -L "$WATCH_ROOT" ]] || fail "Watch directory missing or symlinked: $WATCH_ROOT"
     [[ "$(realpath -e -- "$WATCH_ROOT")" == "$WATCH_ROOT" ]] || fail "Watch directory path is not canonical: $WATCH_ROOT"
 
-    for path in /var /var/lib "$QUARANTINE_PARENT" "$QUARANTINE_ROOT" /var/log; do
+    for path in /var /var/lib "$QUARANTINE_PARENT" "$QUARANTINE_ROOT" "$LOCK_FILE" /var/log; do
         [[ ! -L "$path" ]] || fail "Refusing symlink in system path: $path"
     done
 
@@ -162,6 +163,18 @@ prepare_layout() {
     [[ -f "$LOG_FILE" ]] || fail "Log path is not a regular file: $LOG_FILE"
     [[ "$(stat -c '%u:%g' -- "$LOG_FILE")" == "0:0" ]] || fail "Log file must be owned by root:root."
     chmod 0600 -- "$LOG_FILE"
+
+    [[ ! -L "$LOCK_FILE" ]] || fail "Refusing symlink lock file."
+
+    if [[ ! -e "$LOCK_FILE" ]]; then
+        install -o root -g root -m 0600 /dev/null "$LOCK_FILE"
+    fi
+
+    [[ -f "$LOCK_FILE" ]] || fail "Lock must be a regular file."
+    [[ "$(stat -c '%u:%g:%h' "$LOCK_FILE")" == "0:0:1" ]] ||
+        fail "Lock must be root-owned with one hard link."
+
+    chmod 0600 -- "$LOCK_FILE"
 }
 
 validate_source_path() {
@@ -209,14 +222,26 @@ PY
 }
 
 quarantine_file() {
-    [[ "$#" -eq 1 ]] || { usage; exit 2; }
-    local source="$1" before_sig before_hash before_meta after_sig after_hash after_meta
+    [[ "$#" -eq 1 || "$#" -eq 2 ]] || { usage; exit 2; }
+    local source="$1" expected_hash="${2:-}"
+    local before_sig before_hash before_meta after_sig after_hash after_meta
+    local pre_move_sig pre_move_hash pre_move_meta
     local source_device quarantine_device item_name
+
+    if [[ -n "$expected_hash" ]]; then
+        [[ "$expected_hash" =~ ^[0-9a-f]{64}$ ]] ||
+            fail "Invalid expected SHA256."
+    fi
 
     validate_source_path "$source"
 
     before_sig="$(stat_signature "$source")"
     before_hash="$(sha256_file "$source")"
+
+    if [[ -n "$expected_hash" && "$before_hash" != "$expected_hash" ]]; then
+        fail "Source SHA256 differs from alert. File not moved."
+    fi
+
     before_meta="$(metadata_signature "$source")"
 
     source_device="$(stat -c '%d' -- "$source")"
@@ -226,6 +251,20 @@ quarantine_file() {
     ITEM_DIR="$(mktemp -d -- "$QUARANTINE_ROOT/item.XXXXXXXX")"
     chmod 0700 -- "$ITEM_DIR"
     chown root:root -- "$ITEM_DIR"
+
+    pre_move_sig="$(stat_signature "$source")"
+    pre_move_hash="$(sha256_file "$source")"
+    pre_move_meta="$(metadata_signature "$source")"
+
+    if [[ "$pre_move_sig" != "$before_sig" ||
+          "$pre_move_hash" != "$before_hash" ||
+          "$pre_move_meta" != "$before_meta" ]]; then
+        fail "Source changed before atomic move."
+    fi
+
+    if [[ -n "$expected_hash" && "$pre_move_hash" != "$expected_hash" ]]; then
+        fail "Pre-move SHA256 differs from alert."
+    fi
 
     # Same-filesystem mv uses atomic rename. It preserves the original inode,
     # ownership, mode, ACLs and extended attributes; no copy-then-delete window.
@@ -245,7 +284,10 @@ quarantine_file() {
 
     item_name="$(basename -- "$ITEM_DIR")"
 
-    if [[ "$after_sig" != "$before_sig" || "$after_hash" != "$before_hash" || "$after_meta" != "$before_meta" ]]; then
+    if [[ "$after_sig" != "$before_sig" ||
+          "$after_hash" != "$before_hash" ||
+          "$after_meta" != "$before_meta" ||
+          ( -n "$expected_hash" && "$after_hash" != "$expected_hash" ) ]]; then
         log_event "quarantine_anomaly" "$source" "$after_hash" "$ITEM_DIR"
         fail "Source identity/content/metadata changed during quarantine. Payload was retained for recovery: $ITEM_DIR"
     fi
@@ -379,11 +421,18 @@ main() {
     esac
 
     require_root
-    for command_name in realpath stat sha256sum cut cp mktemp install chmod chown sync python3 base64 ln rm rmdir dirname basename mv; do
+    for command_name in realpath stat sha256sum cut cp mktemp install chmod chown sync python3 base64 ln rm rmdir dirname basename mv flock; do
         need_command "$command_name"
     done
 
     prepare_layout
+
+    case "$1" in
+        quarantine|restore)
+            exec 9>>"$LOCK_FILE"
+            flock -n 9 || fail "Another quarantine/restore operation is running."
+            ;;
+    esac
 
     case "$1" in
         init)

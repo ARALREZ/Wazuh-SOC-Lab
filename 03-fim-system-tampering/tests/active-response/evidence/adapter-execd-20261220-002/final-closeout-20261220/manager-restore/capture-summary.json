@@ -1,0 +1,9 @@
+{
+  "test_id": "execd-20261220-002",
+  "agent_id": "001",
+  "events_found": 2,
+  "quarantine_alert": "1797804859.724963",
+  "quarantine_side_effect_delete_alert": "1797804859.726366",
+  "separate_restore_fim_alert": false,
+  "note": "No separate FIM restore alert was present in the Manager alerts inventory at collection time."
+}

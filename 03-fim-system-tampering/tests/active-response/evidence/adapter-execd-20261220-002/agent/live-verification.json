@@ -1,0 +1,19 @@
+{
+  "test_id": "execd-20261220-002",
+  "status": "PASS",
+  "agent_id": "001",
+  "alert_id": "1797804859.724963",
+  "rule_id": "100038",
+  "quarantine_item": "/var/lib/wazuh-project03/quarantine/item.goiqpa0z",
+  "source_absent": true,
+  "payload_sha256": "fe9c2e61205b7a48c5f6562f06af9ff2f84c0abb02b575df292e5f1684a247c4",
+  "manifest_version": 2,
+  "device": 64770,
+  "inode": 1312218,
+  "uid": 1000,
+  "gid": 1000,
+  "mode": "0o600",
+  "size": 54,
+  "mtime_ns": 1797804859457032559,
+  "xattrs_sha256": {}
+}

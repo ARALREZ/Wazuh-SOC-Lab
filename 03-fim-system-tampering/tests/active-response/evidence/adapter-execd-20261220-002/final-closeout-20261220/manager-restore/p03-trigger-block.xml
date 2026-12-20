@@ -1,0 +1,13 @@
+<!-- Project 03: Automatic canary quarantine -->
+  <command>
+    <name>p03-auto-quarantine-canary</name>
+    <executable>p03-auto-quarantine-canary.py</executable>
+    <timeout_allowed>no</timeout_allowed>
+  </command>
+
+  <active-response>
+    <disabled>no</disabled>
+    <command>p03-auto-quarantine-canary</command>
+    <location>local</location>
+    <rules_id>100038</rules_id>
+  </active-response>

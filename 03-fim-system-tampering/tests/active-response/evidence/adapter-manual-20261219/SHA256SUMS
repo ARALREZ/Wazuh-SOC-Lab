@@ -1,0 +1,6 @@
+d3ed87d65a7ae17d83f5f2c1dbd2759201cfefaa02a424296f1cf77c11c53ae0  ./manifest-before-restore.json
+141d2c0fbc7336aece0c15934f7ffa7fedac4b3bcea0ca97eef2328dee16fe6f  ./payload-identity.json
+f4d1e12e755b5302061594699fceb5d7146a1a236b97c52e050a1850f7102a94  ./restore-verification.json
+53cb8919a5d35777a76fd16d9ced5c1805c3820e7298e72069f510622b956572  ./adapter-audit.jsonl
+ff5ffd7f5ed7aa5399331995c4c43c84e6d09f7d2996a383faced18578e5e657  ./utility-audit-complete.jsonl
+300c4e0c6ca11e2af5629f0e0068668abbf176dd89ccea9b561229a110bf12f0  ./utility-audit-quarantine.jsonl

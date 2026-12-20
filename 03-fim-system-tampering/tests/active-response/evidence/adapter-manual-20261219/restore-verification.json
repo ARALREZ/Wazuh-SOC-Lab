@@ -1,0 +1,25 @@
+{
+  "original_path": "/opt/wazuh-fim-lab/watch/p03-ar-canary-adapter-manual-20261219-001.txt",
+  "sha256": "2c1b4f78535b76707092920161dd31ab10ae5c8157a057c9152b0858cdbd6211",
+  "restored_metadata": {
+    "uid": 0,
+    "gid": 0,
+    "mode": 420,
+    "size": 63,
+    "mtime_ns": 1797718295600052182,
+    "device": 64770,
+    "inode": 1312216
+  },
+  "checks": {
+    "sha256": true,
+    "uid": true,
+    "gid": true,
+    "mode": true,
+    "size": true,
+    "mtime_ns": true,
+    "device": true,
+    "inode": true,
+    "xattrs_acl": true
+  },
+  "status": "PASS"
+}

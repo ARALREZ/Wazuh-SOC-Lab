@@ -1,0 +1,1 @@
+{"timestamp": "2026-12-20T22:28:52.867030+00:00", "action": "restore", "original_path": "/opt/wazuh-fim-lab/watch/p03-ar-canary-execd-20261220-002.txt", "sha256": "fe9c2e61205b7a48c5f6562f06af9ff2f84c0abb02b575df292e5f1684a247c4", "quarantine_item": "/var/lib/wazuh-project03/quarantine/item.goiqpa0z"}
