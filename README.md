@@ -161,7 +161,7 @@ A project may be labelled `COMPLETE` only when:
 ## Recommended implementation order
 
 1. Finish Project 05 correlation acceptance and controlled manual quarantine; keep Active Response disabled until safety gates pass.
-2. Complete Project 03 final regression/evidence reconciliation and review the separate canary-only response plan.
+2. Close the remaining Project 03 boundary, fault-injection and cross-project evidence gaps; keep the `100038` response canary-only.
 3. Reconcile the remaining Project 02 regression/evidence documentation; Project 01 is closed within its accepted validation scope.
 4. Build Project 06 Network Security Monitoring, then Project 07 Linux Privilege Escalation Detection.
 5. Continue with Project 08 Container and Runtime Security and Project 09 Identity and Access Management Security.
