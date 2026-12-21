@@ -9,7 +9,9 @@
 | Auditd rule state | `my-agent` | `auditctl -l`, `augenrules --load` | Ensure exactly one active `shadow_access` rule. |
 | Synthetic rule tests | `my-server` | `wazuh-logtest` | Verify positive, negative, correlation and boundary logic. |
 | Live integration | Kali → `my-agent` → `my-server` | SSH, Auditd, Manager alerts | Prove real event generation and forwarding. |
-| Active Response | Manager and Agent | Wazuh execd, `active-responses.log`, `passwd -S` | Prove lock is limited to the dedicated test account. |
+| Active Response | Manager and Agent | Wazuh execd, `active-responses.log`, `passwd -S`, `getent shadow` | Prove account-level containment for the dedicated test account. |
+| Local Active Response regression | Fedora | `tests/active-response/test_active_response.py` | Verify validation guards, PAM precondition, account expiry, idempotency, session termination and SIGKILL fallback with command shims. |
+| Public-key/session live test | Kali and Agent | Dedicated temporary Ed25519 key, SSH, `loginctl`, `pgrep` | Prove baseline key login, PAM rejection after containment, existing-session termination and zero remaining processes. |
 | Recovery | `my-agent` | `cleanup_credential.sh` | Restore `p04-labuser` to state P and verify administrator unchanged. |
 
 ## Safety rules
@@ -21,6 +23,17 @@
 - Do not add a duplicate Auditd rule or duplicate audit.log localfile entry.
 - Cleanup may unlock only `p04-labuser`.
 - Do not use `git clean`, `git reset --hard`, global stash or `git add -A`.
+
+## Live results — 2026-12-21
+
+- Detection regression retained: **8/8 PASS, 0 FAIL**.
+- Active Response regression: **11/11 PASS, 0 FAIL**.
+- Live alert: rule `100042`, level 12, Agent `001`, AUID `1008`.
+- Same valid Ed25519 key authenticated before containment, was rejected by PAM after account expiry, and authenticated again after recovery.
+- Existing SSH session terminated; no processes remained for UID `1008`.
+- Recovery restored password `P`, expiry `never`, administrator password `P`; temporary key and `.ssh` test directory were removed.
+
+Detailed record: `../evidence/live-containment-2026-12-21/RESULTS.md`.
 
 ## Interpretation
 

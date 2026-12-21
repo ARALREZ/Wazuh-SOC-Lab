@@ -58,6 +58,16 @@ Account states immediately after response: `p04-labuser L`; `aralrez P`. The rep
 
 See `evidence/README.md` for the eight screenshots committed with this project. `wazuh-logtest` regression is synthetic evidence; the live Manager alert and Active Response log are recorded separately above.
 
-## Limitation
+## Expanded live containment — 2026-12-21
 
-`passwd -l` locks password authentication only. It does not terminate an existing session or prove SSH public-key authentication is disabled. Project 04 does not perform IP blocking or host isolation.
+The Agent preflight confirmed target UID `1008`, administrator UID `1000`, password state `P`, account expiry `never`, effective SSH `UsePAM yes`, and an active Wazuh Agent.
+
+Manager emitted rule `100042`, level 12, Agent `my-agent`, AUID `1008`. The Agent recorded `CONTAINED` with password state `L`, expiry day `1`, sessions terminated and zero remaining processes.
+
+A dedicated Ed25519 key was used for a controlled before/after comparison. The same key authenticated before containment and returned UID `1008`. After containment the client explicitly offered the same key; the server accepted the key at the SSH key-check stage, then PAM denied the expired account before creating a session. A separate long-lived SSH session was terminated by the response.
+
+Recovery returned the account to password state `P` and expiry `never`, while administrator `aralrez` remained `P`. The same key then authenticated successfully and returned `P04_RECOVERY_OK`. The temporary key and `.ssh` directory were removed, restoring the original absent state.
+
+## Scope and limitations
+
+Project 04 provides account-level containment through password lock, PAM account expiration and local session/process termination. It does not implement source-IP blocking, firewall DROP or host isolation. Services that bypass PAM account checks are outside the tested boundary.

@@ -1,8 +1,14 @@
-# Project 04 — Implementation Status
+# Project 04 — Historical Implementation Status (2026-11-20)
 
-**Snapshot:** 2026-11-20  
-**Status:** COMPLETE — LIVE LAB VALIDATED  
+**Snapshot:** 2026-11-20
+
+**Status at that date:** Password-only Active Response — historical baseline
+
+**Superseded by:** `implementation-status-2026-12-21.md`
+
 **Wazuh:** `4.14.10-1`
+
+This report is retained as a historical record. Its password-only containment limitation was accurate at the time and was addressed by the live-validated implementation on 2026-12-21. Do not use this report as the current acceptance status.
 
 ## Confirmed environment
 

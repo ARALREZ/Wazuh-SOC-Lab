@@ -2,7 +2,7 @@
 
 ## Objective
 
-On critical alert `100042`, lock password authentication for the fixed dedicated lab account `p04-labuser` only.
+On critical alert `100042`, contain only the fixed dedicated lab account `p04-labuser`: lock password authentication, expire the account for PAM account checks (including SSH public-key authentication with effective `UsePAM yes`), and terminate current sessions/processes.
 
 ## Preconditions
 
@@ -15,7 +15,9 @@ The response script requires:
 5. Numeric Auditd AUID present.
 6. `p04-labuser` exists and has UID >= 1000.
 7. Alert AUID equals the current UID of `p04-labuser`.
-8. Password state is `P` before locking; state is verified as `L` afterwards.
+8. Effective `sshd -T` output reports `usepam yes`.
+9. The shadow account-expiry field is unset, `-1`, or the exact P04 marker day; unrelated existing expiry is not overwritten.
+10. Password state is verified as `L`, expiry day as `1`, and no target processes remain after session termination.
 
 Any mismatch is skipped or refused and logged. The username is hard-coded; it is never accepted from alert data.
 
@@ -41,8 +43,6 @@ The `disabled` element is mandatory in Wazuh 4.x Active Response blocks. `no` en
 
 ## Recovery and limitations
 
-The response is stateless; automatic unlock is not configured. After evidence capture, an administrator manually unlocks only `p04-labuser` and verifies `p04-labuser=P`, `aralrez=P`.
+The response is stateless; automatic unlock is not configured. After evidence capture, an administrator runs `scripts/cleanup_credential.sh`, which unlocks only `p04-labuser`, clears the expiration introduced by the response, and verifies `p04-labuser=P`, expiry `never`, and `aralrez=P`. Any temporary SSH test key must also be removed and the original `.ssh` state restored.
 
-`passwd -l` locks password authentication only. It does not terminate an existing session or prove SSH public-key authentication is disabled. This is not host isolation.
-
-The live response for rule 100042/AUID 1008 was confirmed in the Agent response log.
+The 2026-12-21 live test confirmed the same valid public key worked before containment, was rejected by PAM after expiration, and worked again after recovery. An existing SSH session was terminated and no target processes remained. This is account-level containment, not host isolation or IP blocking.

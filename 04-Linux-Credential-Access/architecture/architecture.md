@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Detect denied attempts to access `/etc/shadow` on `my-agent` and, only after independent live validation, lock password authentication for the dedicated account `p04-labuser` when the critical rule `100042` is generated.
+Detect denied attempts to access `/etc/shadow` on `my-agent` and, on critical alert `100042` for the dedicated account, contain only `p04-labuser` by locking password authentication, expiring the account through PAM and terminating its existing sessions/processes.
 
 ## Components
 
@@ -11,7 +11,7 @@ Detect denied attempts to access `/etc/shadow` on `my-agent` and, only after ind
 | Auditd | `my-agent` | Records relevant syscalls against `/etc/shadow` with key `shadow_access`. |
 | Wazuh Agent 001 | `my-agent` | Reads `/var/log/audit/audit.log` once and forwards events. |
 | Wazuh Manager | `my-server` | Decodes Auditd fields, evaluates custom rules and emits alerts. |
-| Active Response | `my-agent` via `location=local` | Planned password lock for `p04-labuser`, only on rule `100042` and matching `audit.auid`. |
+| Active Response | `my-agent` via `location=local` | Account containment for `p04-labuser`, only on rule `100042` and matching `audit.auid`. |
 | Kali | `192.168.122.112` | Authorized SSH source for live tests. |
 | Fedora | Admin workstation | Holds the repository and runs deployment/verification commands. |
 
@@ -28,9 +28,10 @@ For the current Wazuh 4.14.10 lab run, `100042` is configured with `frequency="4
 - The rule file is separate from Projects 01–03 and does not use `local_rules.xml`.
 - Project 04 does not modify existing `firewall-drop` blocks.
 - No IP block or iptables rule is part of this scenario.
-- Active Response is not yet deployed or enabled in the current snapshot.
-- The response target is a hard-coded allow-listed user, `p04-labuser`; the script additionally checks alert AUID against its actual UID.
-- `passwd -l` affects password authentication only. It does not terminate an existing shell or guarantee denial of SSH public-key authentication.
+- Active Response is enabled for rule `100042` in the Manager configuration and executes locally on Agent `001`.
+- The response target is a hard-coded allow-listed user, `p04-labuser`; the script checks alert AUID against its actual UID and requires effective `UsePAM yes`.
+- The response locks the password, expires the account for PAM account checks, terminates sessions and verifies no remaining processes. Live public-key rejection and recovery were confirmed on 2026-12-21.
+- This is account-level containment, not IP blocking or host isolation.
 
 ## Platform baseline
 

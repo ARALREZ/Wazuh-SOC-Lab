@@ -1,17 +1,20 @@
-# Project 04 — Linux Credential Access & Account Password Lockout
+# Project 04 — Linux Credential Access & Account Containment
 
-**Status: COMPLETE — LIVE LAB VALIDATED**  
-**Implementation/evidence snapshot:** 2026-11-20  
-**Platform baseline:** Wazuh `4.14.10-1`; Project 00 remains the source of truth for installation, versions and enrollment.  
+**Status: COMPLETE — LIVE ACCOUNT CONTAINMENT VALIDATED**
+
+**Implementation/evidence snapshot:** 2026-12-21
+
+**Platform baseline:** Wazuh `4.14.10-1`; Project 00 remains the source of truth for installation, versions and enrollment.
+
 **MITRE ATT&CK:** T1003.008 — OS Credential Dumping: `/etc/passwd` and `/etc/shadow`.
 
 ## Overview
 
 Project 04 detects denied attempts to read `/etc/shadow` on the monitored Ubuntu endpoint. Auditd records the syscall with key `shadow_access`; the Wazuh Agent forwards `/var/log/audit/audit.log`; custom rules classify a single denied event, repeated attempts and a critical sequence.
 
-When rule `100042` is generated for the dedicated lab account, Wazuh Active Response executes `p04-lock-test-account.sh` locally on the endpoint. The script checks the command, rule ID, Agent ID and `audit.auid`, then locks password authentication for the fixed allow-listed account `p04-labuser` only.
+When rule `100042` is generated for the dedicated lab account, Wazuh Active Response executes `p04-lock-test-account.sh` locally on the endpoint. It validates `command=add`, rule `100042`, Agent `001` and an `audit.auid` equal to the current UID of the fixed allow-listed account `p04-labuser` (UID `1008` in the validated run). It also requires effective OpenSSH `UsePAM yes`.
 
-**Containment boundary:** `passwd -l` locks password authentication. It does not terminate an existing session and does not by itself guarantee that SSH public-key authentication is disabled. This is an account-specific password lockout, not full account disablement or host isolation.
+Containment has three stages: (1) `passwd -l` blocks password authentication; (2) `usermod --expiredate 1970-01-02` expires the account so PAM account checks reject public-key SSH authentication; and (3) `loginctl terminate-user` ends existing sessions, followed by a process check and SIGKILL fallback if needed. This is account-level containment, not IP blocking, firewall isolation or host isolation. Services that bypass PAM account checks are outside the demonstrated boundary.
 
 ## Lab topology
 
@@ -24,7 +27,7 @@ When rule `100042` is generated for the dedicated lab account, Wazuh Active Resp
 
 ## Detection rules
 
-Source: `wazuh/rules/linux_credential_access_rules.xml`  
+Source: `wazuh/rules/linux_credential_access_rules.xml`
 Deployed Manager path: `/var/ossec/etc/rules/linux_credential_access_rules.xml`.
 
 | Rule | Level | Detection |
@@ -51,7 +54,7 @@ The `100042 frequency=4` value is the empirically validated configuration for th
 - Timeout: `timeout_allowed=no`; recovery is manual after evidence capture
 - Target: fixed account `p04-labuser` (UID `1008` in the recorded lab run)
 
-The response script accepts only `command=add`, rule ID `100042`, Agent ID `001`, and a numeric AUID equal to the current UID of `p04-labuser` (UID at least 1000). It proceeds only when `passwd -S` reports `P`, verifies the resulting state is `L`, and logs the action. It never accepts an arbitrary username from alert data and does not block source IPs.
+The response script accepts only `command=add`, rule ID `100042`, Agent ID `001`, and a numeric AUID equal to the current UID of `p04-labuser` (UID at least 1000 and distinct from administrator `aralrez`). It refuses to run unless effective `sshd -T` reports `usepam yes`, and refuses to overwrite an unrelated pre-existing account expiration. It verifies the password state `L`, shadow expiration day `1`, session termination and absence of remaining target processes. The username is fixed in the script and is never accepted from alert data.
 
 The Manager fragment is `wazuh/configs/manager-active-response.xml`. It is a fragment for insertion into the existing Manager `/var/ossec/etc/ossec.conf`, not a replacement file. Its `<active-response>` block explicitly sets `<disabled>no</disabled>`.
 
@@ -61,18 +64,20 @@ The Manager fragment is `wazuh/configs/manager-active-response.xml`. It is a fra
 |---|---|
 | Rule/config validation | `wazuh-analysisd -t`: exit 0 |
 | Active Response config validation | `wazuh-execd -t`: exit 0 |
-| Rule regression | **8/8 PASS, 0 FAIL** |
-| Real SSH session | Kali to `my-agent` as `p04-labuser`; login UID `1008` |
-| Live Manager alert | Rule `100042`, level 12, Agent `my-agent`, AUID `1008`, key `shadow_access`, success `no` |
-| Active Response | Log recorded `LOCKED password authentication for p04-labuser; rule=100042 auid=1008` |
-| Account state after response | `p04-labuser=L`; administrator `aralrez=P` |
-| Recovery | `account-unlocked.png` captured; recovery evidence is included in the evidence register |
+| Detection rule regression | **8/8 PASS, 0 FAIL** |
+| Active Response local regression | **11/11 PASS, 0 FAIL** |
+| Live Manager alert | Rule `100042`, level 12, Agent `my-agent`, AUID `1008` |
+| Password containment | `p04-labuser=L`; administrator `aralrez=P` |
+| Account/PAM containment | Expiration day `1`; same valid public key rejected by PAM after containment |
+| Existing sessions/processes | Long-lived SSH session terminated; no processes remain for UID `1008` |
+| Recovery | Password `P`, expiry `never`, administrator `P`; same public key works again |
+| Test cleanup | Temporary key removed; original absent `.ssh` directory state restored |
 
 `wazuh-logtest` proves rule matching for synthetic input only. Live Auditd ingestion, Manager alert generation and Active Response are recorded separately above.
 
 ## Evidence
 
-See [`evidence/README.md`](evidence/README.md). Screenshots include the 100040, 100041 and 100042 alerts, real SSH login UID, regression summary, Active Response action, locked account and recovered account.
+See [`evidence/README.md`](evidence/README.md), [`evidence/live-containment-2026-12-21/RESULTS.md`](evidence/live-containment-2026-12-21/RESULTS.md), and [`reports/implementation-status-2026-12-21.md`](reports/implementation-status-2026-12-21.md). Existing screenshots are retained as historical evidence of the earlier password-only implementation; the new live record separately documents public-key rejection, session termination and successful recovery.
 
 ## Safety notes
 

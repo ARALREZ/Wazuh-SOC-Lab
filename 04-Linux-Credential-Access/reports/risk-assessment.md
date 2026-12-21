@@ -8,7 +8,9 @@
 | Duplicate Agent audit.log localfile | Duplicate event ingestion | Keep exactly one `<localfile>` for `/var/log/audit/audit.log`; current count is one. |
 | Correlation threshold misfire | Early/late critical alert | Regression tests include 1–5 same-AUID events and different-AUID boundary; live sequence must confirm `100042` on fifth attempt before Active Response. |
 | Active Response JSON parsing failure | Missed or incorrect response | Require `jq`, parse the Wazuh 4.14 JSON payload, validate the command/rule/AUID and log skips/errors. Test JSON using controlled fixtures before enabling. |
-| Password lock interpreted as full account isolation | Overstated containment | Describe as password-authentication lock only; it does not terminate active sessions or necessarily disable SSH public-key authentication. |
+| Public-key SSH bypasses password lock | Attacker retains access through key authentication | Require effective `sshd -T` `usepam yes`, expire the account for PAM account checks, and live-test the same valid key before and after containment. |
+| Existing sessions survive account lock | Attacker retains an established shell | Run `loginctl terminate-user`, verify no processes remain and use the SIGKILL fallback if required; live long-running SSH session was terminated. |
+| PAM disabled or ineffective | Public-key account check is not guaranteed | Fail closed unless effective OpenSSH `UsePAM yes` is observed. |
 | Existing project response rules changed | Regression in Projects 01–03 | Add only a distinct Project 04 command and active-response block for 100042; preserve existing firewall-drop blocks. |
 | Premature Active Response enablement | Lockout before detection behavior is proven | Complete synthetic and live detection-only tests before enabling response. |
 | Evidence or secrets committed | Credential exposure / false claims | Evidence register, sanitization, no secrets/client.keys, and Git diff limited to Project 04. |
@@ -16,5 +18,6 @@
 ## Residual limitations
 
 - `audit.auid` identifies the login UID associated with the session; test from a real SSH login as `p04-labuser`, not via `sudo -u`.
-- `passwd -l` locks password authentication and is not a full host isolation mechanism.
+- The validated response combines password lock, PAM account expiration and local session/process termination. It remains account-level containment, not IP blocking, firewall isolation or host isolation.
+- Services that bypass PAM account checks are outside the demonstrated boundary.
 - A synthetic `wazuh-logtest` match is not proof of live Auditd forwarding or Active Response execution.

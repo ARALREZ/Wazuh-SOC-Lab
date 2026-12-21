@@ -6,16 +6,25 @@
 
 - The response target is fixed to `p04-labuser`.
 - The script refuses a missing/invalid AUID, an unexpected command, a different rule ID, a missing user or a UID below 1000.
-- It locks only when `passwd -S` reports `P`; an already locked account is logged and skipped.
+- It locks password authentication with `passwd -l`, then expires the account with `usermod --expiredate 1970-01-02`.
+- It requires effective `sshd -T` output to report `usepam yes`, so PAM account checks apply to public-key SSH authentication.
+- It calls `loginctl terminate-user`, checks for remaining processes and uses a SIGKILL fallback if required.
+- It verifies password state `L`, shadow expiry day `1` and zero remaining processes before logging `CONTAINED`.
+- It refuses unrelated pre-existing account expiry and does not modify the administrator account.
 - It does not run `iptables`, does not disable other accounts and does not unlock automatically.
-- `passwd -l` locks password authentication only; it does not terminate an existing session or necessarily disable SSH key authentication.
+- Password lock alone is not represented as full containment. The validated implementation also expires the account through PAM and terminates active sessions.
+- This is account-level containment, not source-IP blocking or host isolation.
 
-## Deployment prerequisites
+## Live validation (2026-12-21)
 
-1. Finish synthetic regression including different AUID.
-2. Finish live Auditd detection from a real SSH session as `p04-labuser` with Active Response still disabled.
-3. Confirm `command -v jq` on `my-agent`.
-4. Copy the script to `/var/ossec/active-response/bin/` with owner `root:wazuh` and mode `0750`.
-5. Add the separate Manager fragment in `wazuh/configs/manager-active-response.xml` only after validating the script and the live detection path.
+- Local mock-based regression: **11/11 PASS, 0 FAIL**.
+- Live rule `100042`, Agent `001`, AUID `1008`: confirmed.
+- The same valid Ed25519 key authenticated before containment and was rejected by PAM after account expiration.
+- An existing SSH session was terminated; no processes remained for UID `1008`.
+- Recovery restored password `P`, expiry `never` and successful SSH public-key access.
 
-Do not install or enable this script as part of the documentation import.
+## Deployment / redeployment checklist
+
+The implementation is deployed and live-validated in the recorded lab. For a future redeployment, first verify the target account, effective `UsePAM yes`, Manager command/response block, script ownership `root:wazuh` and mode `0750`, and successful local regression. Back up the deployed script before replacing it. Do not add a duplicate Manager response block or replace the existing `ossec.conf`.
+
+## Historical setup notes
