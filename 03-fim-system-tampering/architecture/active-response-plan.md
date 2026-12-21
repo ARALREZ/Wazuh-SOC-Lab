@@ -1,35 +1,31 @@
-# Project 03 — Safe Active Response Extension
+# Project 03 — Canary-Scoped Active Response Design and Current State
 
-**Current response:** administrator-invoked manual quarantine.
-**Proposed extension:** a canary-scoped Wazuh Active Response that automatically quarantines only a dedicated test fixture under the existing Project 03 watch directory.
-**Do not deploy this against rules `100031–100037` as a blanket response.** Those rules cover sensitive system paths, while the existing quarantine utility is restricted to direct children of `/opt/wazuh-fim-lab/watch`. More importantly, automatically moving SSH, cron, systemd or other critical configuration files can break the endpoint.
+**Current state:** implemented and live-validated for one controlled canary run on 2026-12-20.  
+**Accepted trigger:** rule `100038` only.  
+**Agent:** `my-agent` / ID `001`.  
+**Recovery:** explicit manual restore; no automatic `delete`.
 
 ## 1. Design decision
 
-Retain the current manual quarantine tool as the trusted containment engine. Add a separate, narrow Active Response adapter. The adapter must not contain its own file-moving implementation; it validates the Wazuh event and invokes the already-reviewed quarantine utility.
+Keep the existing manual quarantine utility as the file-movement and restore implementation. The Active Response adapter validates the Wazuh alert and canary file, then invokes that utility. The adapter does not implement a separate file-moving mechanism.
 
-Use reserved Project 03 Rule ID `100038` for a dedicated canary file creation event only. The rule must match one exact filename pattern under the existing lab watch root. It must not match `/etc`, `/home`, `/usr`, arbitrary user files or all FIM alerts.
+The response is intentionally narrower than Project 03's FIM detection scope. Rules `100030–100037` classify general and sensitive system changes; they must not trigger automatic quarantine. Automatically moving SSH, cron, systemd or account configuration can break the endpoint and is outside this project's accepted response policy.
 
-## 2. Detection rule example
+## 2. Canary rule
 
-The official Wazuh FIM rule examples use the decoded `file` field for path matching and `554` for a file-added event. Validate this against the current Project 03 rules with `wazuh-logtest` before deployment.
+Rule `100038` is defined in `wazuh/rules/fim_system_tampering_rules.xml`:
 
-```xml
-<group name="local,syscheck,project03,active_response,">
-  <rule id="100038" level="12">
-    <if_sid>554</if_sid>
-    <field name="file" type="pcre2">^/opt/wazuh-fim-lab/watch/p03-ar-canary-[A-Za-z0-9._-]+\.txt$</field>
-    <description>Project 03: controlled quarantine canary created in the lab watch directory</description>
-    <group>project03,quarantine_canary,</group>
-  </rule>
-</group>
-```
+- level: 12;
+- parent SID: `554` (syscheck file-added event);
+- path: direct child of `/opt/wazuh-fim-lab/watch`;
+- filename: `p03-ar-canary-[A-Za-z0-9][A-Za-z0-9_-]{0,63}.txt`;
+- description identifies controlled Active Response canary creation.
 
-This is deliberately not a generic sensitive-file rule. It fires only for a file whose name matches the canary naming convention. Before using it, confirm that Rule `100038` is unused in the current Manager rule set and that `554` is the correct parent for the event observed by this Agent.
+This is a lab canary rule, not a detection for all sensitive-file activity. Rule `100038` has a live Manager alert in test `execd-20261220-002`.
 
 ## 3. Active Response configuration
 
-Add the following blocks to the existing Manager `/var/ossec/etc/ossec.conf`. Merge them into the existing `<ossec_config>` document; do not replace the file and do not duplicate any existing `<command>` definition.
+The recorded Manager trigger block is:
 
 ```xml
 <command>
@@ -46,96 +42,73 @@ Add the following blocks to the existing Manager `/var/ossec/etc/ossec.conf`. Me
 </active-response>
 ```
 
-`location=local` executes the response on the Agent that generated the alert. The custom executable therefore belongs on `my-agent` under `/var/ossec/active-response/bin/`, with root ownership and restrictive permissions. The command definition and trigger block belong in the Manager configuration.
+Merge the block into the existing Manager `/var/ossec/etc/ossec.conf`; never replace the complete file or duplicate an existing command definition. The executable is deployed on Agent 001 under `/var/ossec/active-response/bin/` with root ownership and restrictive permissions.
 
-`timeout_allowed=no` is intentional for a one-time quarantine action. Wazuh will not automatically invoke a `delete` action to restore the file. Restore remains an explicit, audited operation using the existing restore command. If you later decide to implement an automatic timeout restore, implement the complete stateful Active Response protocol, including `add`, `delete`, duplicate-key checking and the recovery operation; simply setting `timeout_allowed=yes` is not sufficient.
+The evidence package contains the captured trigger block at `tests/active-response/evidence/adapter-execd-20261220-002/final-closeout-20261220/manager-restore/p03-trigger-block.xml`. This is a snippet, not a complete Manager configuration export or before/after diff.
 
 ## 4. Adapter contract
 
-Create `p03-auto-quarantine-canary.py` on the Agent. It must:
+Source: `scripts/response/p03-auto-quarantine-canary.py`.
 
-1. Read one newline-terminated JSON message from STDIN and parse it with Python's standard `json` module.
-2. Reject malformed or incomplete JSON without changing the filesystem.
-3. Accept only `command == "add"`.
-4. Accept only `parameters.alert.rule.id == "100038"`.
-5. Accept only `parameters.alert.agent.id == "001"`.
-6. Extract `parameters.alert.syscheck.path` and `parameters.alert.syscheck.sha256_after` from the exact FIM alert structure observed in the lab.
-7. Accept only a canonical direct-child file under `/opt/wazuh-fim-lab/watch` whose basename matches `p03-ar-canary-*.txt`.
-8. Reject symlinks, hardlinks and non-regular files.
-9. Require the dedicated canary marker in the file contents, for example `P03_AUTO_QUARANTINE_CANARY` on the first line.
-10. Compare the alert SHA-256 to the current file and reject stale/changed content.
-11. Invoke `/usr/local/sbin/wazuh-project03-quarantine` using an argument array (never shell string interpolation).
-12. Log accepted, rejected and failed actions with the Wazuh alert ID, rule ID, Agent ID, target path and result. Do not write untrusted alert text directly into a shell command.
+The adapter accepts only:
+1. Wazuh 4.x protocol version 1.
+2. `command=add` and an empty `extra_args` array.
+3. rule ID `100038`, level `12`, Agent ID `001`.
+4. a valid alert ID.
+5. `syscheck.event=added`.
+6. a canonical direct-child path under `/opt/wazuh-fim-lab/watch`.
+7. a basename matching the dedicated canary pattern.
+8. a regular file without symlink or hardlink semantics.
+9. the exact first-line marker `P03_AUTO_QUARANTINE_CANARY`.
+10. a SHA256 equal to the current file content and the hash in the alert.
 
-Important hardening item: extend the existing quarantine utility with an `expected_sha256` argument and make it compare the expected digest immediately before the atomic rename. A wrapper-only hash check leaves a time-of-check/time-of-use gap between the wrapper and the quarantine command. Preserve the utility's current path, link-count, ownership, atomic-rename, manifest and audit protections.
+The adapter also rejects duplicate/replayed alert IDs, limits input and canary size, uses a protected root-owned state directory and lock, and emits structured audit records. It invokes `/usr/local/sbin/wazuh-project03-quarantine` with an argument array; it does not interpolate alert fields into a shell command.
 
-## 5. Deployment locations
+Adapter audit log:
 
-Agent `my-agent`:
+`/var/log/wazuh-project03-active-response-canary.jsonl`
 
-```text
-/var/ossec/active-response/bin/p03-auto-quarantine-canary.py
-/usr/local/sbin/wazuh-project03-quarantine
-```
+Quarantine utility audit log:
 
-Manager `my-server`:
+`/var/log/wazuh-project03-quarantine.log`
 
-```text
-/var/ossec/etc/ossec.conf
-/var/ossec/etc/rules/<existing-project03-rule-file>.xml
-```
+## 5. Recovery model
 
-The custom Active Response executable must be owned by `root:wazuh` and have mode `0750`, consistent with the Wazuh custom Active Response deployment guidance. Confirm the exact interpreter path and script execution under the Agent's Wazuh service environment.
+The configured `timeout_allowed=no` makes this a stateless, one-time quarantine action. Wazuh does not send an automatic `delete` action. A reviewer obtains the exact quarantine item and invokes the utility's `restore` operation after confirming that restoration is appropriate.
 
-## 6. Validation sequence
+Do not describe this as automatic recovery or a complete `add`/`delete` lifecycle. The accepted test verifies a separate manual restore with hash and metadata checks.
 
-Do not enable the trigger until all offline tests pass.
+## 6. Validation record
 
-### Offline adapter tests
+The live run `execd-20261220-002` establishes this chain:
 
-- Invalid JSON.
-- Empty input.
-- `command=delete` and any unsupported command.
-- Wrong rule ID.
-- Wrong Agent ID.
-- Missing path or SHA-256.
-- Path outside the watch root.
-- Nested path, `..`, symlink, hardlink, FIFO and directory.
-- Wrong filename prefix.
-- Missing canary marker.
-- Alert SHA-256 does not match the current file.
-- Duplicate alert and replay.
-- Quarantine tool non-zero exit.
+1. Manager alert `100038`, ID `1797804859.724963`, for Agent `001`.
+2. Adapter audit records `accepted` and `quarantine_succeeded` with the same alert ID.
+3. Canary source absent after quarantine.
+4. Quarantine item and manifest version 2 present.
+5. Payload SHA256 matches the alert/manifest value.
+6. Manager recorded rule `100030` for the file deletion side effect of the move; this is not an AR `delete`.
+7. Manual restore returned the file to the original path.
+8. Restore verification passed for SHA256, device/inode, UID/GID, mode, size, mtime and ACL/xattr state.
+9. The adapter did not record a second execution after restore.
 
-Every negative case must leave the source file untouched and emit an auditable rejection result.
+See [RESULTS-20261220.md](../tests/active-response/RESULTS-20261220.md) and the [evidence register](../evidence/README.md).
 
-### Wazuh configuration validation
+## 7. Remaining validation gaps
 
-On the Manager, validate the Active Response configuration with:
+Do not mark the following as accepted without new output and evidence:
 
-```bash
-sudo /var/ossec/bin/wazuh-execd -t
-sudo /var/ossec/bin/wazuh-analysisd -t
-```
+- rule-boundary R05–R08 (wrong-name, nested path, outside-root and explicit preservation of other FIM rules);
+- utility fault/concurrency Q14–Q18 (concurrent modification, audit-log write failure, concurrent duplicate and restore-failure handling);
+- cross-project response checks E01/E08/E09;
+- complete Manager `ossec.conf` before/after diff and an independent retained execd log extract;
+- separate Manager-side restore event (none was found in the recorded alert inventory).
 
-Also run the Project 03 regression and confirm Rule `100038` does not collide with any other loaded rule. Do not restart the Manager until the current configuration has been backed up and the diff reviewed.
+The empty `active-response-audit-matches.log` is not positive evidence. Use the adapter JSONL audit correlated with the Manager alert and quarantine verification artifacts as the recorded operation trace.
 
-### Controlled live canary
+## 8. Production policy boundary
 
-1. Keep the Active Response disabled while verifying Rule `100038` with `wazuh-logtest`.
-2. Create one inert canary file directly inside `/opt/wazuh-fim-lab/watch` with the required prefix and marker.
-3. Confirm the Agent generates the FIM event and the Manager raises Rule `100038` for Agent `001`.
-4. Enable only the `100038` response block.
-5. Repeat with a new test-run ID and verify the source disappears only because the exact quarantine item was created.
-6. Verify SHA-256, manifest, owner/mode, audit log and item path.
-7. Restore through the existing restore command and verify the original path, SHA-256 and metadata.
-8. Confirm unrelated files and all Projects 01, 02, 04 and 05 response blocks remain unchanged.
-
-## 7. Production policy boundary
-
-This canary proves that Wazuh can call the Project 03 quarantine utility safely for one deliberately named lab fixture. It does **not** justify automatically quarantining files under `/etc/ssh`, `/etc/cron*`, `/etc/systemd`, `/home/*/.ssh` or other production-sensitive paths.
-
-A future production response needs a separate per-path policy, file-type/ownership allow-list, dependency analysis, rollback test, incident approval model and test evidence. Keep the current manual analyst workflow for the existing sensitive-file detections until that work is complete.
+This canary validates only the intentionally named/marked lab fixture. It does not authorize automatic quarantine under `/etc/ssh`, `/etc/cron*`, `/etc/systemd`, `/home/*/.ssh` or other production-sensitive paths. A production response requires a separate allow-list, dependency analysis, approval model and recovery test.
 
 ## References
 

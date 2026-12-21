@@ -6,14 +6,14 @@ The lab is designed to demonstrate verified engineering work rather than a colle
 
 ## Project status
 
-Status snapshot: 2026-12-17. Project 01 has been reconciled with its accepted validation record; other project entries retain their previously documented status. Status labels describe the repository evidence currently available; they are not a claim that every test can be reproduced on a fresh machine without following the runbooks.
+Status snapshot: 2026-12-21. Project 03 documentation now reflects its 2026-12-20 canary-scoped Active Response live run; extended boundary, fault-injection and cross-project evidence gaps remain explicitly open. Other project entries retain their previously documented status. Status labels describe the repository evidence currently available; they are not a claim that every test can be reproduced on a fresh machine without following the runbooks.
 
 | ID | Project | Domain | Current status |
 |---:|---|---|---|
 | 00 | [Wazuh Installation and Agent Deployment](00-wazuh-installation-and-agent-deployment/README.md) | SOC infrastructure, manager/agent deployment, version control and baseline telemetry | Baseline validated; historical FIM evidence is explicitly qualified |
 | 01 | [SSH Brute Force Detection](01-ssh-brute-force/README.md) | SSH authentication, brute force, password spraying and IP response | **DONE** — accepted validation scope; regression and documentation closeout recorded in Project 01 |
 | 02 | [Web Attack Detection](02-web-attack-detection/README.md) | HTTP attack-pattern detection, correlation and endpoint firewall response | Lab validation recorded; final evidence/documentation reconciliation remains |
-| 03 | [FIM and System Tampering](03-fim-system-tampering/README.md) | File integrity, Who-data, persistence detection and controlled quarantine | Quarantine regression recorded as 19 PASS; automated Active Response is a planned extension, not yet accepted |
+| 03 | [FIM and System Tampering](03-fim-system-tampering/README.md) | File integrity, Who-data, persistence detection and controlled quarantine | Core FIM/manual quarantine validated; canary-only rule `100038` Active Response live path validated 2026-12-20; extended acceptance gaps remain |
 | 04 | [Linux Credential Access](04-Linux-Credential-Access/README.md) | Auditd, `/etc/shadow` access detection and constrained account response | Live lab validation and 8/8 regression recorded |
 | 05 | [Malware Detection and Threat Intelligence](05-malware-detection-threat-intelligence/README.md) | FIM intake, YARA, VirusTotal, structured telemetry and threat correlation | IN PROGRESS; live components and local regressions recorded; correlation acceptance and quarantine response remain |
 | 06 | [Network Security Monitoring and Intrusion Detection](06-network-security-monitoring/README.md) | Zeek, Suricata, DNS/HTTP/TLS telemetry and network threat hunting | IN PROGRESS; rules 100062–100064 have synthetic and live validation; protocol coverage, correlation and response acceptance remain |
@@ -78,7 +78,7 @@ Custom rule IDs are reserved by project. Do not copy a rule ID from an old scena
 |---|---:|---|
 | 01 — SSH | `100001–100019` | Existing rules `100001–100005`, `100010`; internal `no_log` correlation anchor `100011` |
 | 02 — Web | `100020–100029` | Existing rules `100020–100029` |
-| 03 — FIM | `100030–100039` | Existing rules `100030–100037`; `100038` reserved for a narrowly scoped automated-quarantine canary after review |
+| 03 — FIM | `100030–100039` | Existing rules `100030–100038`; `100038` is restricted to a canary-only Active Response on Agent 001; `100039` remains unused |
 | 04 — Linux Credential Access | `100040–100049` | Existing rules `100040–100042` |
 | 05 — Malware | `100050–100061` | Existing rules `100050–100059`; P05 response rule `100061` remains in the P05 namespace |
 | 06 — Network Security Monitoring and Intrusion Detection | `100062–100069` | Installed and tested: `100062–100064`; `100065–100068` reserved for alert-only detections; `100069` is a future high-confidence response candidate only |
