@@ -1,176 +1,117 @@
-# Project 03 — Active Response
+# Project 03 — Active Response Implementation Runbook
 
-**Status:** IN PROGRESS  
-**Last verified:** 2026-12-19  
-**Manager / Agent:** Wazuh 4.14.10-1 / Agent `001` (`my-agent`)
+**Current result:** One live canary-scoped Active Response quarantine/restore cycle passed on 2026-12-20. Extended acceptance tests remain open.  
+**Last operational run:** `execd-20261220-002`  
+**Manager / Agent:** Wazuh 4.14.10-1 / Agent `001` (`my-agent`).
 
-## 1. Cel
+## 1. Purpose
 
-Po utworzeniu ściśle określonego pliku testowego FIM ma wygenerować alert `100038`. Dopiero ten alert będzie uruchamiał dedykowany adapter Active Response, który zweryfikuje plik i przekaże go do istniejącego narzędzia kwarantanny.
+A newly created, precisely named and marked canary file under `/opt/wazuh-fim-lab/watch` generates rule `100038`. The Wazuh Active Response command executes locally on Agent 001 and invokes a dedicated adapter. The adapter validates the event and file before calling the existing quarantine utility.
 
-Zwykłe pliki, modyfikacje i usunięcia nie mogą uruchamiać tej reakcji.
+Ordinary file creation, canary modification/deletion and sensitive system-file alerts must not invoke this response.
 
-## 2. Stan potwierdzony
+## 2. Deployed scope
 
-| Element | Wynik |
+| Item | Value |
 |---|---|
-| Reguły P03 `100030–100037` | Zachowane |
-| Nowa reguła `100038` | Wdrożona, level 12, parent `554` |
-| Manager `analysisd -t` | PASS |
-| Restart Managera | PASS |
-| Alert z Agenta `001` | PASS |
-| Whodata / Auditd | Aktywne; `lost 0`, `backlog 0` w wykonanym odczycie |
-| Trigger Active Response dla `100038` | Jeszcze nie skonfigurowany |
-| Nowy adapter | Jeszcze nie napisany |
+| Rule | `100038`, level 12 |
+| Rule parent | SID `554` (file-added event) |
+| Agent | `001` / `my-agent` |
+| Allowed root | `/opt/wazuh-fim-lab/watch` |
+| Filename | `p03-ar-canary-<id>.txt` |
+| Required first line | `P03_AUTO_QUARANTINE_CANARY` |
+| Wazuh command | `p03-auto-quarantine-canary` |
+| Executable | `p03-auto-quarantine-canary.py` |
+| Execution location | `local` |
+| Timeout | `timeout_allowed=no` |
+| Deployed quarantine utility | `/usr/local/sbin/wazuh-project03-quarantine` |
 
-Aktywny plik Managera:
+The repository adapter source is `scripts/response/p03-auto-quarantine-canary.py`. The manual quarantine utility source is `scripts/response/quarantine-file.sh`.
 
-`/var/ossec/etc/rules/03_fim_system_tampering_rules.xml`
+## 3. Active Response protocol and checks
 
-SHA256:
+The adapter accepts Wazuh 4.x protocol version 1 and command `add` only. It validates:
+- rule ID `100038` and level `12`;
+- Agent ID `001`;
+- alert ID;
+- syscheck event `added`;
+- canonical direct-child path and canary basename;
+- regular file, no symlink/hardlink/special-file semantics;
+- required marker as the first line;
+- SHA256 from the alert equals the current file hash;
+- replay-state and runtime-lock conditions.
 
-`8b1fd65aad242b949943bb57e4fd476c017ee4f73104ccee4db2ff62c7577d7c`
+The adapter invokes the utility using a subprocess argument array, not a shell command string. It records `accepted`, `quarantine_succeeded`, rejected and failed outcomes in `/var/log/wazuh-project03-active-response-canary.jsonl`.
 
-### Potwierdzone zdarzenia
+The adapter maintains state under `/var/lib/wazuh-project03/active-response-state` and uses `/var/lib/wazuh-project03/active-response.lock`. The quarantine utility writes its own audit to `/var/log/wazuh-project03-quarantine.log`.
 
-| Zdarzenie | Oczekiwana / otrzymana reguła | Wynik |
-|---|---:|---|
-| Utworzenie poprawnego canary `live-20261219-002` | `100038` | PASS |
-| Utworzenie canary testowego | `100038` | PASS |
-| Modyfikacja canary | `100030` | PASS |
-| Usunięcie canary | `100030` | PASS |
-| Utworzenie zwykłego pliku | `100030` | PASS |
-| Usunięcie zwykłego pliku | `100030` | PASS |
+## 4. Configuration boundary
 
-Canary `live-20261219-001` powstał przed restartem Managera i dostał `100030`. Canary `live-20261219-002` powstał po restarcie i dostał `100038`. Oba pliki pozostawiono jako evidence; nie usuwać ich w ramach kolejnych testów.
+The Manager command and Active Response blocks belong inside the existing `/var/ossec/etc/ossec.conf`. Merge only the required blocks; do not replace the complete configuration or duplicate command definitions.
 
-## 3. Zasada detekcji
+```xml
+<command>
+  <name>p03-auto-quarantine-canary</name>
+  <executable>p03-auto-quarantine-canary.py</executable>
+  <timeout_allowed>no</timeout_allowed>
+</command>
 
-Reguła `100038` dopasowuje wyłącznie:
+<active-response>
+  <disabled>no</disabled>
+  <command>p03-auto-quarantine-canary</command>
+  <location>local</location>
+  <rules_id>100038</rules_id>
+</active-response>
+```
 
-- zdarzenie dodania pliku (`if_sid 554`),
-- bezpośrednio w `/opt/wazuh-fim-lab/watch/`,
-- nazwę `p03-ar-canary-<id>.txt`.
+The recorded trigger snippet is retained at `evidence/adapter-execd-20261220-002/final-closeout-20261220/manager-restore/p03-trigger-block.xml`. It is not a complete before/after Manager configuration diff.
 
-Reguły ogólne `100030–100037` pozostają bez zmian. Test `wazuh-logtest -l syscheck` z tekstem `File ... added` nie jest prawidłowym testem dekodowania FIM; potwierdzenie wykonujemy przez rzeczywiste zdarzenia Agenta i alerty Managera.
+## 5. Live result — 2026-12-20
 
-## 4. Automatyczna reakcja — plan
+Test ID: `execd-20261220-002`.
 
-Dedykowany adapter:
+- Manager alert: rule `100038`, level 12, ID `1797804859.724963`.
+- Agent: `001` / `my-agent`.
+- Canary: `/opt/wazuh-fim-lab/watch/p03-ar-canary-execd-20261220-002.txt`.
+- SHA256: `fe9c2e61205b7a48c5f6562f06af9ff2f84c0abb02b575df292e5f1684a247c4`.
+- Quarantine item: `/var/lib/wazuh-project03/quarantine/item.goiqpa0z`.
+- Manifest: version 2.
+- Source: absent after quarantine.
+- Adapter JSONL: `accepted` and `quarantine_succeeded` with the same alert ID.
+- Restore: PASS; the original path was recovered with matching SHA256, device/inode, UID/GID, mode, size, mtime and ACL/xattr verification.
 
-`/var/ossec/active-response/bin/p03-auto-quarantine-canary.py`
+Manager also recorded `100030` for the file deletion side effect of moving the canary to quarantine. This is not an Active Response `delete`.
 
-Komenda Wazuh:
+See [the full result report](RESULTS-20261220.md).
 
-`p03-auto-quarantine-canary`
+## 6. Recovery procedure
 
-Trigger ma być ograniczony wyłącznie do reguły `100038`, Agenta `001` i lokalnego wykonania na Agencie. Istniejące triggery P01, P02, P04 i P05 pozostają nietknięte.
+1. Review the alert and adapter audit record.
+2. Obtain the exact quarantine item path from the adapter audit and manifest.
+3. Confirm that the item belongs to the expected test ID and that its payload SHA256 matches the alert/manifest.
+4. Use the existing utility's `restore` operation with the exact item path.
+5. Verify the original path, SHA256 and required metadata.
+6. Confirm the quarantine item was removed only after successful restore.
+7. Retain the restore utility audit record and verification JSON.
 
-Adapter przed kwarantanną ma sprawdzić:
+Restore is manual. Do not enable a timeout or claim automatic `delete`/restore without a separately designed and tested stateful protocol.
 
-1. Poprawny JSON i protokół Wazuh 4.x.
-2. Komendę `add`, ID reguły `100038` i Agent ID `001`.
-3. ID alertu oraz zdarzenie `added`.
-4. Dokładną ścieżkę i nazwę canary.
-5. Zwykły plik bez symlinka i hardlinka.
-6. Marker `P03_AUTO_QUARANTINE_CANARY`.
-7. Zgodność SHA256 z alertem i aktualną zawartością.
-8. Brak ponownego wykonania tego samego alertu.
+## 7. Historical test coverage
 
-Dane z alertu nie mogą być wykonywane jako polecenia powłoki. Wywołanie narzędzia ma używać argumentów przekazanych jako tablica, bez `shell=True`.
+- Rule scenarios corresponding to valid canary creation, ordinary file creation, canary modification/deletion were recorded on 2026-12-19.
+- Adapter unit tests A01–A24 passed in two executions.
+- Utility Q01–Q06 passed.
+- One live Wazuh-triggered canary quarantine/restore cycle passed on 2026-12-20.
 
-Docelowy adapter: właściciel `root:wazuh`, tryb `0750`.
+The report on 2026-12-19 is retained as a historical checkpoint and is superseded for the live integration status by the 2026-12-20 report.
 
-## 5. Istniejące narzędzia — ważne
+## 8. Remaining acceptance work
 
-Narzędzie kwarantanny na Agencie:
+Not evidenced as complete in the retained package:
+- rule boundary tests R05–R08;
+- utility fault/concurrency tests Q14–Q18;
+- end-to-end checks E01/E08/E09, including cross-project response preservation;
+- full Manager `ossec.conf` before/after diff and independent execd log extract;
+- separate Manager-side restore alert (none was present in the recorded alert inventory).
 
-`/usr/local/sbin/wazuh-project03-quarantine`
-
-Jest to skrypt Bash z komendami `quarantine` i `restore`. Jego obecny interfejs kwarantanny przyjmuje ścieżkę pliku. Przed podłączeniem adaptera trzeba uzgodnić i przetestować przekazanie oczekiwanego SHA256 oraz ochronę przed zmianą pliku między weryfikacją i przeniesieniem.
-
-Stary wrapper:
-
-`/var/ossec/active-response/bin/project03-quarantine`
-
-To starsza implementacja z innym prefiksem pliku. Zachować bez zmian. Nie podłączać go do nowego triggera i nie uruchamiać.
-
-## 6. Kolejne kroki
-
-1. Przejrzeć pełny skrypt kwarantanny i jego testy regresyjne.
-2. Uzgodnić bezpieczny interfejs: oczekiwany SHA256, kontrola tożsamości pliku, atomowe przeniesienie, blokada i zachowanie payloadu przy błędzie.
-3. Napisać nowy adapter na Fedorze i testy jednostkowe.
-4. Zaliczyć testy wejścia JSON, błędnych danych, ścieżek, linków, hashy i replay.
-5. Zaliczyć testy kwarantanny i odtwarzania na osobnych fixture.
-6. Wdrożyć adapter na Agenta.
-7. Dodać trigger tylko dla `100038` po przeglądzie diff konfiguracji.
-8. Przeprowadzić jeden kontrolowany test live: alert → adapter → kwarantanna → weryfikacja manifestu i SHA256 → restore → weryfikacja pliku i metadanych.
-9. Sprawdzić, że zwykłe FIM i istniejące odpowiedzi nie zostały zmienione.
-
-**Nie zakładać automatycznego `delete` ani automatycznego restore.** Aktualny plan zakłada stateless `add` bez timeoutu. Sposób przywracania ma być jawnie zaprojektowany i przetestowany; nie dokumentować automatycznego odzyskania, dopóki nie będzie potwierdzone w działającym teście.
-
-## 7. Kryterium zakończenia
-
-P03 Active Response można uznać za zakończony dopiero po potwierdzeniu rzeczywistego wywołania adaptera, kwarantanny, manifestu, zgodności SHA256, odtworzenia pliku, metadanych oraz regresji istniejących reguł i odpowiedzi. Sam alert `100038` nie oznacza ukończenia Active Response.
-
-
-## Execution checkpoint — 2026-12-19
-
-| Component | Status |
-|---|---|
-| Rule 100038 deployment | PASS |
-| Live FIM positive test | PASS |
-| Live FIM negative tests R01-R05 | PASS |
-| Adapter unit tests A01-A24 | PASS, executed twice |
-| Utility SHA256 integration test | PENDING |
-| Utility concurrency test | PENDING |
-| Adapter real invocation | PENDING |
-| Active Response trigger | NOT ENABLED |
-| End-to-end restore | PENDING |
-
-The A01-A24 results are unit-test evidence only.
-They do not establish that Wazuh execd has invoked the adapter.
-
-The modified quarantine utility and adapter are currently
-local candidates. Agent deployment is not yet confirmed.
-
-
-## Manual adapter execution — 2026-12-19
-
-- Utility installed: root:root, mode 0750.
-- Adapter installed: root:wazuh, mode 0750.
-- Legacy wrapper preserved.
-- Synthetic Wazuh 4.x JSON supplied directly to the adapter.
-- Adapter returned exit code 0.
-- Original canary was absent after invocation.
-
-This proves direct adapter execution only. It does not prove
-that wazuh-execd invoked the adapter.
-
-Adapter audit verification:
-- alert ID: p03-manual-adapter-manual-20261219-001
-- execution_result: accepted
-- execution_result: quarantine_succeeded
-- quarantine item: item.7WuGfp9S
-- payload SHA256 verified
-- manifest version 2 verified
-- evidence directory: /var/tmp/P03-adapter-manual-20261219-001
-
-The original source was removed after direct adapter execution.
-Restore completed successfully.
-
-Verified after restore:
-- original SHA256;
-- device and inode;
-- UID/GID and permissions;
-- file size and mtime;
-- ACL and extended attributes;
-- quarantine and restore audit records.
-
-Evidence is stored in:
-tests/active-response/evidence/adapter-manual-20261219/
-
-Direct invocation does not prove execution through wazuh-execd.
-
-The 100038 Active Response trigger remains unconfigured
-until the real wazuh-execd invocation test is prepared.
+Do not change operational configuration simply to close a documentation gap. Run only the missing tests that have a concrete purpose, preserve the current configuration, and archive the complete output before changing status.

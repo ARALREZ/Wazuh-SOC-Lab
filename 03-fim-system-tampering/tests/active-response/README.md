@@ -1,173 +1,82 @@
-# Project 03 — Active Response Test Plan
+# Project 03 — Active Response Test Matrix
 
-**Status:** PLANNED
-**Wazuh version:** 4.14.10-1
-**Agent:** my-agent / 001
-**Rule:** 100038
-**Response:** Stateless canary quarantine
+**Status:** PARTIALLY VALIDATED — one live canary quarantine/restore cycle passed on 2026-12-20; extended boundary and fault-injection checks remain open.  
+**Wazuh:** 4.14.10-1 · **Agent:** `my-agent` / `001` · **Trigger:** `100038`.
 
 ## 1. Scope
 
-Active Response is permitted only for rule 100038.
+Active Response is permitted only for rule `100038`. It accepts a canary file created directly inside `/opt/wazuh-fim-lab/watch`, with basename `p03-ar-canary-<id>.txt` and first-line marker `P03_AUTO_QUARANTINE_CANARY`.
 
-Allowed directory:
-/opt/wazuh-fim-lab/watch
+Rules `100030–100037` retain their existing alert/manual-investigation behavior and are not Active Response triggers.
 
-Allowed filename:
-p03-ar-canary-<unique-id>.txt
+The command uses a stateless Wazuh 4.x `add`. `timeout_allowed=no`; restore is a separate manual utility operation.
 
-Required first line:
-P03_AUTO_QUARANTINE_CANARY
+## 2. Detection tests
 
-Rules 100030-100037 retain their existing behavior.
-They must never trigger this quarantine response.
+| ID | Test | Expected | Retained result |
+|---|---|---|---|
+| R01 | Create correctly named and marked canary | Rule `100038` | PASS — live canary alert |
+| R02 | Create ordinary file | Rule `100030`, not `100038` | PASS — recorded |
+| R03 | Modify a canary | Rule `100030`, not `100038` | PASS — recorded |
+| R04 | Delete a canary | Rule `100030`, not `100038` | PASS — recorded |
+| R05 | Wrong canary filename | No `100038` | Not evidenced in the retained final package |
+| R06 | Nested canary path | No `100038` | Not evidenced in the retained final package |
+| R07 | File outside watch root | No `100038` | Not evidenced as a live rule-boundary test |
+| R08 | Existing rules `100030–100037` retain expected behavior | No regression | Partial historical evidence; dedicated closeout check remains open |
 
-The existing manual quarantine utility remains the
-file containment mechanism.
+The 2026-12-19 result report also records an ordinary-file deletion classified by `100030`. Do not relabel that row as the R05 wrong-filename test.
 
-## 2. Rule 100038 tests
+## 3. Adapter unit tests
 
-| ID | Test | Expected |
+| ID | Coverage | Retained result |
 |---|---|---|
-| R01 | Create correctly named canary | Rule 100038 |
-| R02 | Create ordinary file | No 100038 |
-| R03 | Modify existing canary | No 100038 |
-| R04 | Delete canary | No 100038 |
-| R05 | Wrong filename | No 100038 |
-| R06 | Nested canary directory | No 100038 |
-| R07 | File outside watch root | No 100038 |
-| R08 | Existing rules 100030-100037 | Unchanged behavior |
+| A01–A24 | Protocol, malformed input, wrong rule/Agent/event, missing fields, invalid hash, path traversal, links/special files, marker/hash mismatch, replay, utility errors and audit destination | PASS; two executions recorded on 2026-12-19 |
 
-Perform both wazuh-logtest and live Agent-to-Manager tests.
+These are unit tests. They do not prove that Wazuh execd invoked the adapter.
 
-## 3. Adapter tests
+## 4. Quarantine utility tests
 
-| ID | Test | Expected |
+| ID | Test | Retained result |
 |---|---|---|
-| A01 | Valid JSON add | Accept |
-| A02 | Empty input | Reject |
-| A03 | Invalid JSON | Reject |
-| A04 | Unsupported protocol version | Reject |
-| A05 | Command other than add | Reject |
-| A06 | Wrong rule ID | Reject |
-| A07 | Wrong Agent ID | Reject |
-| A08 | Wrong event type | Reject |
-| A09 | Missing alert ID | Reject |
-| A10 | Missing path | Reject |
-| A11 | Missing SHA256 | Reject |
-| A12 | Invalid SHA256 | Reject |
-| A13 | Outside-watch path | Reject |
-| A14 | Path traversal | Reject |
-| A15 | Symlink | Reject |
-| A16 | Hardlink | Reject |
-| A17 | FIFO or directory | Reject |
-| A18 | Wrong filename | Reject |
-| A19 | Missing canary marker | Reject |
-| A20 | Hash mismatch | Reject |
-| A21 | Duplicate/replay | No second quarantine |
-| A22 | Missing quarantine utility | Controlled failure |
-| A23 | Utility returns non-zero | Controlled failure |
-| A24 | Audit log unavailable | Safe failure |
+| Q01 | Incorrect expected SHA256 | PASS |
+| Q02 | Concurrent execution lock | PASS |
+| Q03 | Atomic quarantine | PASS |
+| Q04 | Manifest version 2 | PASS |
+| Q05 | Restore | PASS |
+| Q06 | JSONL audit | PASS |
+| Q14–Q18 | Additional hardening/fault tests, including concurrent modification, audit failure, duplicate execution and restore failure | Not evidenced as a completed accepted suite |
 
-Every negative test must preserve the fixture or leave
-a recoverable quarantine payload.
-
-## 4. Quarantine hardening tests
-
-| ID | Test | Expected |
-|---|---|---|
-| Q14 | Expected hash mismatch | No successful quarantine |
-| Q15 | Concurrent source modification | Mismatch detected |
-| Q16 | Audit-log write failure | No untracked success |
-| Q17 | Concurrent duplicate execution | No duplicate action |
-| Q18 | Restore failure | Payload retained |
-
-Existing manual quarantine tests remain unchanged.
+Keep the earlier Q01–Q06 results distinct from the later Q14–Q18 plan. Do not imply the latter have passed.
 
 ## 5. End-to-end Active Response tests
 
-| ID | Test | Expected |
+| ID | Test | Retained result |
 |---|---|---|
-| E01 | Rule match without AR configured | Alert only |
-| E02 | AR execution on Agent 001 | Adapter invoked |
-| E03 | Successful quarantine | Source absent |
-| E04 | Hash verification | Alert, payload and manifest agree |
-| E05 | Audit verification | Correct JSONL record |
-| E06 | Restore | Original file recovered |
-| E07 | Post-restore verification | Hash and metadata agree |
-| E08 | Ordinary FIM event | No AR execution |
-| E09 | Existing P01/P02/P05 responses | Unchanged |
+| E01 | Rule match with no AR trigger configured remains alert-only | Not evidenced in the final package |
+| E02 | Wazuh-triggered adapter execution on Agent 001 | PASS — correlated alert ID and adapter JSONL audit |
+| E03 | Successful quarantine; source absent | PASS |
+| E04 | Alert, payload and manifest SHA256 agree | PASS |
+| E05 | Adapter audit record exists for the alert | PASS |
+| E06 | Manual restore | PASS |
+| E07 | Restored file hash and captured metadata agree | PASS |
+| E08 | Ordinary FIM event does not invoke adapter | Not evidenced as a dedicated closeout assertion |
+| E09 | Existing P01/P02/P04/P05 Active Response configuration remains unchanged | Not evidenced by a complete before/after Manager configuration diff |
 
-## 6. Wazuh 4.x protocol
+The accepted live run is `execd-20261220-002`; see [RESULTS-20261220.md](RESULTS-20261220.md).
 
-Use the Active Response protocol for Wazuh 4.x.
+## 6. Safety requirements
 
-Expected input:
-- version 1
-- command add
-- parameters.alert.rule.id
-- parameters.alert.agent.id
-- parameters.alert.syscheck.event
-- parameters.alert.syscheck.path
-- parameters.alert.syscheck.sha256_after
-- parameters.alert.id
+- Never attach this response to rules `100030–100037`.
+- Never use `firewall-drop` for this scenario.
+- Never quarantine outside the exact canary path and filename scope.
+- Validate JSON, rule ID, Agent ID, event type, alert ID, path, marker and SHA256.
+- Do not interpolate alert data into shell commands.
+- Preserve the original quarantine utility and its audit/manifest protections.
+- Never overwrite an existing restore destination.
+- Keep the payload if restore or audit operations fail.
+- Preserve unrelated project configurations.
+- Do not interpret a FIM deletion alert caused by a quarantine move as an Active Response `delete`.
 
-This is a stateless response.
-The adapter accepts add only.
+## 7. Acceptance boundary
 
-## 7. Safety requirements
-
-- Never connect the response to rules 100030-100037.
-- Never use firewall-drop for this scenario.
-- Never quarantine files outside the canary scope.
-- Validate all JSON fields and filesystem objects.
-- Never construct shell commands from alert input.
-- Preserve the original quarantine utility protections.
-- Verify SHA256 immediately before the atomic move.
-- Preserve payload and manifest after failures.
-- Do not overwrite an existing restore destination.
-- Do not modify unrelated Active Response configuration.
-
-Do not insert a manager Active Response trigger during
-rule or offline adapter testing.
-
-Add the dedicated command and trigger only after
-all offline acceptance tests pass.
-
-Do not use a manager-level disabled=yes switch to
-temporarily suppress this one response: it can disable
-Active Response globally for the agents.
-
-## 8. Acceptance criteria
-
-Project 03 Active Response can be accepted only after:
-
-1. Rule 100038 positive and negative tests pass.
-2. Existing rules 100030-100037 remain unchanged.
-3. Adapter offline tests pass.
-4. Quarantine hardening tests pass.
-5. Manager configuration validates.
-6. Live Active Response executes on Agent 001.
-7. Actual canary quarantine succeeds.
-8. Manifest, SHA256 and audit are verified.
-9. Restore recovers the original file.
-10. Evidence is retained and checksummed.
-
-A wazuh-logtest PASS is not proof of Active Response.
-
-## 9. Execution sequence
-
-1. Documentation updates.
-2. Add rule 100038.
-3. XML and rule-ID validation.
-4. Positive/negative wazuh-logtest.
-5. Live FIM rule tests with no new AR trigger.
-6. Implement adapter.
-7. Adapter offline regression.
-8. Harden quarantine utility.
-9. Fault-injection and concurrency tests.
-10. Add dedicated Manager AR command and trigger.
-11. Validate configuration.
-12. Execute live AR test.
-13. Verify quarantine and restore.
-14. Full regression and evidence closeout.
+The 2026-12-20 run demonstrates one live canary `add` → quarantine → explicit manual restore cycle. It does not certify every planned boundary/fault/cross-project check or automatic `delete`/restore behavior. Keep the project status IN PROGRESS until the remaining evidence gaps are completed or the accepted scope is formally narrowed and reviewed.

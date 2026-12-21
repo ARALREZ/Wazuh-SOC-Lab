@@ -1,172 +1,214 @@
-# Project 03 — File Integrity Monitoring, Who-data and Manual Quarantine
+# Project 03 — FIM, Who-data, System Tampering and Controlled Quarantine
 
-**Status:** DONE
-**Platform baseline:** Wazuh 4.14.10-1. Installation, package management and agent enrollment are maintained in [Project 00](../00-wazuh-installation-and-agent-deployment/README.md).  
-**Evidence baseline:** 2026-11-19
+**Status:** IN PROGRESS — core FIM and manual quarantine are validated; the canary-scoped Wazuh Active Response path was live-validated on 2026-12-20. Extended boundary, failure-injection and cross-project acceptance evidence remains open.  
+**Last operational validation:** 2026-12-20  
+**Documentation snapshot:** 2026-12-21  
+**Platform baseline:** Wazuh 4.14.10-1. Project 00 remains the source of truth for installation, package management and Agent enrollment.
 
 ## 1. Overview
 
-Project 03 demonstrates file-integrity monitoring and system-tampering detection on the enrolled Ubuntu endpoint. Wazuh FIM (`syscheck`) observes selected system paths and a dedicated laboratory directory. Custom rules classify sensitive account/authentication changes, SSH authorized-key changes, cron/systemd persistence, critical-file deletion, permission/ownership changes and correlated activity. Where Who-data is available, an alert can include the login identity and process context associated with a filesystem event.
+Project 03 monitors file-integrity and selected system-tampering activity on Agent 001 (`my-agent`). Wazuh FIM (`syscheck`) and Who-data provide file-operation context; custom rules classify general FIM events, sensitive account/authentication changes, SSH authorized-key changes, cron/systemd persistence, critical-file deletion, permission/ownership changes and correlated activity.
 
-The response component is a **manual, administrator-invoked, reversible quarantine utility**. It is deliberately not connected to Wazuh Active Response. An administrator reviews an alert and chooses whether to quarantine a file. The utility is restricted to regular files directly inside `/opt/wazuh-fim-lab/watch`.
+The project has two distinct response paths:
 
-## 2. Scope and exclusions
+1. **Manual quarantine** — an administrator reviews an alert and explicitly invokes the restricted quarantine utility. This remains the response for general and sensitive FIM detections.
+2. **Canary-only Active Response** — rule `100038` may automatically quarantine only a specially named, marked test file created directly inside `/opt/wazuh-fim-lab/watch`. It is not a general-purpose production-file quarantine policy.
+
+The live canary response path was exercised on 2026-12-20. Its action is a one-time, stateless Active Response `add`; restoration is an explicit manual operation. Wazuh does not issue an automatic `delete` for this command.
+
+## 2. Scope and security boundaries
 
 Included:
-- FIM monitoring and custom rules `100030–100037`;
-- Who-data using the audit provider where configured;
-- real alert evidence from `my-agent` to `my-server`;
-- positive, negative and correlation validation;
-- manual quarantine/restore, integrity verification and JSONL audit;
-- incident investigation and risk documentation.
+- FIM monitoring and custom rules `100030–100038`;
+- Who-data attribution using the Audit provider where configured;
+- live Agent-to-Manager alert validation;
+- positive and negative detection checks;
+- manual quarantine and restore with SHA256, manifest and JSONL audit;
+- canary-scoped Active Response with strict input and file validation;
+- regression, integration and evidence records.
 
-Not included:
-- Wazuh installation, upgrade, agent enrollment or baseline platform connectivity (Project 00);
-- automated quarantine through Active Response;
-- `firewall-drop` or firewall changes;
-- automatic deletion, permission-locking or immutable-attribute changes to production files;
-- changes to other project scenarios.
+Explicitly excluded:
+- automatic quarantine for rules `100030–100037`;
+- automatic quarantine of files under `/etc`, `/usr`, `/home`, SSH, cron or systemd paths;
+- firewall changes or host isolation;
+- automatic restore through Active Response `delete`;
+- any claim that a suspicious FIM event alone proves compromise.
+
+**Safety boundary:** `100038` is a controlled lab canary only. Do not broaden its path or filename scope and do not attach the response to the other FIM rules without a separate threat model, allow-list, rollback plan and complete live validation.
 
 ## 3. Lab topology
 
 | Host | Role | Operating system | Address |
 |---|---|---|---|
 | `my-server` | Wazuh Manager, Indexer and Dashboard | Ubuntu 24.04.5 LTS | `192.168.122.178` |
-| `my-agent` | Monitored endpoint, Wazuh Agent and FIM | Ubuntu 24.04.5 LTS | `192.168.122.208` |
-| `Kali` | Authorized test host | Kali Linux | `192.168.122.112` |
-| `Fedora` | Administration workstation / trusted source | Fedora | `192.168.122.1` as observed from the VM network; host interface also observed as `172.16.62.231` |
+| `my-agent` | Monitored endpoint, Wazuh Agent 001 and FIM | Ubuntu 24.04.5 LTS | `192.168.122.208` |
+| `kali` | Authorized test host | Kali Linux | `192.168.122.112` |
+| Fedora | Repository and administration workstation | Fedora | `172.16.62.231` observed |
 
-Agent ID: `001`. Wazuh Manager and Agent baseline: `4.14.10-1`. See Project 00 for the authoritative installation and enrollment record; do not duplicate installation instructions here.
+Agent ID: `001`. Manager and Agent baseline: Wazuh `4.14.10-1`. See [Project 00](../00-wazuh-installation-and-agent-deployment/README.md) for the authoritative platform and enrollment record.
 
 ## 4. Event and response flow
 
 ```text
-File change on my-agent
+File operation on my-agent
         |
         v
-Wazuh Agent syscheck / Who-data (audit provider)
+Wazuh Agent syscheck / Who-data (Audit provider)
         |
         | TCP/1514
         v
 my-server — Wazuh Manager
         |
-        +--> default syscheck rules
         +--> Project 03 rules 100030–100037
-        +--> alerts.json / Dashboard
+        |        |
+        |        +--> alert and analyst investigation
+        |        +--> administrator may invoke manual quarantine
         |
-        v
-Administrator reviews alert and process context
-        |
-        +--> investigate / leave file / manual quarantine
-                                     |
-                                     v
-                     wazuh-project03-quarantine
-                                     |
-                        restricted lab watch directory
-                                     |
-                     atomic move + manifest + JSONL audit
-                                     |
-                        manual restore after review
+        +--> rule 100038 — exact canary CREATE only
+                 |
+                 v
+        Wazuh Active Response on Agent 001
+                 |
+                 v
+        p03-auto-quarantine-canary.py
+                 |
+                 v
+        validate alert, path, marker and SHA256
+                 |
+                 v
+        wazuh-project03-quarantine quarantine
+                 |
+                 v
+        quarantine payload + manifest + JSONL audit
+                 |
+                 v
+        manual, explicit restore after review
 ```
 
-**Important:** alert generation and manual quarantine are separate operations. A FIM alert does not automatically invoke the quarantine script.
+A normal FIM alert does not invoke quarantine. The automated path is restricted to the separate `100038` canary rule.
 
 ## 5. Detection rules
 
 Rule source: `wazuh/rules/fim_system_tampering_rules.xml`.  
-Deployed Manager file: `/var/ossec/etc/rules/fim_system_tampering_rules.xml`.
+Recorded deployed Manager path: `/var/ossec/etc/rules/03_fim_system_tampering_rules.xml`.
 
-| Rule ID | Level | Purpose | Validation record |
+| Rule ID | Level | Purpose | Validation status |
 |---|---:|---|---|
-| `100030` | 5 | Baseline FIM event | Live lab-watch events and regression run |
-| `100031` | 10 | Sensitive account/authentication configuration changes, including SSH/PAM/sudo-related paths | Live test of a temporary SSH configuration file |
-| `100032` | 12 | SSH `authorized_keys` modification | Live test; Who-data context recorded in alert |
-| `100033` | 12 | Cron persistence configuration modification | Live test |
-| `100034` | 14 | Correlation of three or more sensitive changes associated with the same valid `audit_uid` within 300 seconds | Historically confirmed in lab; retain real `100034` alert evidence |
-| `100035` | 12 | Systemd persistence configuration modification | Live test; Who-data context recorded |
-| `100036` | 13 | Deletion of a monitored critical configuration file | Confirmed in isolated test with correlation temporarily disabled |
-| `100037` | 12 | Permission or ownership changes to sensitive files | Confirmed in isolated test with correlation temporarily disabled |
+| `100030` | 5 | General FIM event | Live baseline CREATE/MODIFY/DELETE and regression evidence |
+| `100031` | 10 | Sensitive account/authentication configuration changes | Live test evidence |
+| `100032` | 12 | SSH `authorized_keys` modification | Live test and Who-data evidence |
+| `100033` | 12 | Cron persistence configuration modification | Live test evidence |
+| `100034` | 14 | Three or more sensitive changes correlated by valid `audit_uid` within 300 seconds | Historical live correlation evidence; do not substitute synthetic evidence |
+| `100035` | 12 | Systemd persistence configuration modification | Live test and Who-data evidence |
+| `100036` | 13 | Deletion of a monitored critical configuration file | Isolated live test evidence |
+| `100037` | 12 | Sensitive file permission or ownership change | Isolated live test evidence |
+| `100038` | 12 | Creation of a specifically named canary directly under the lab watch root | Live Agent 001 → Manager alert, 2026-12-20 |
 
-Rule `100034` is a correlation rule. A later correlated alert can become the final alert for an event sequence; therefore individual rule evidence for `100036` and `100037` was gathered in isolation. Do not claim that every rule was proven by `wazuh-logtest`: the rules above have historical live-agent/manager validation records.
+Rule `100038` uses parent SID `554` (file added) and matches only:
 
-MITRE references present in the project rule set include `T1098.004` (SSH authorized keys), `T1053.003` (Cron) and `T1543.002` (Systemd service). Use the XML as the source of truth for exact mappings.
+`/opt/wazuh-fim-lab/watch/p03-ar-canary-[A-Za-z0-9][A-Za-z0-9_-]{0,63}.txt`
+
+It does not match arbitrary files, nested paths or modification/deletion events. The Active Response adapter independently validates the exact rule ID, level, Agent ID, event type, path, filename, marker and SHA256.
+
+Rule `100034` is a correlation rule. A later correlated alert can become the final alert for an event sequence; therefore rules `100036` and `100037` were tested in isolation. See the rule XML and historical test reports for exact semantics.
 
 ## 6. FIM and Who-data configuration
 
-The project-specific configuration reference is `wazuh/configs/agent-fim.conf.example`. It is a **fragment**, not a replacement for `/var/ossec/etc/ossec.conf`.
+The project-specific reference is `wazuh/configs/agent-fim.conf.example`. It is a fragment, not a replacement for `/var/ossec/etc/ossec.conf`.
 
-Historical monitored paths include `/etc`, `/usr/bin`, `/usr/sbin`, `/bin`, `/sbin`, `/boot`, `/home/aralrez/.ssh`, `/var/spool/cron/crontabs` and `/opt/wazuh-fim-lab/watch`. The lab watch directory is `/opt/wazuh-fim-lab/watch`. Who-data was configured with the audit provider, `restart_audit=yes` and `startup_healthcheck=yes`.
+Historical monitored paths include `/etc`, `/usr/bin`, `/usr/sbin`, `/bin`, `/sbin`, `/boot`, `/home/aralrez/.ssh`, `/var/spool/cron/crontabs` and `/opt/wazuh-fim-lab/watch`. Who-data uses the Audit provider where configured, with `restart_audit=yes` and `startup_healthcheck=yes`.
 
-The historical configuration includes broad and potentially overlapping paths. Final review should assess overlap and event volume before changing them. Preserve unrelated `ossec.conf` settings such as journald, Apache collection, audit log collection, ignore/nodiff and synchronization settings. Back up the existing file before any future change.
+The historical path set contains broad and potentially overlapping watches. Assess overlap and event volume before changing it. Preserve unrelated journald, Apache, Auditd, ignore/nodiff and synchronization settings. Back up the active configuration before any operational change.
 
-## 7. Manual quarantine design
+## 7. Manual quarantine utility
 
 | Item | Value |
 |---|---|
-| Repository script | `scripts/response/quarantine-file.sh` |
+| Repository source | `scripts/response/quarantine-file.sh` |
 | Deployed command | `/usr/local/sbin/wazuh-project03-quarantine` |
 | Allowed source root | `/opt/wazuh-fim-lab/watch` |
-| Quarantine directory | `/var/lib/wazuh-project03/quarantine` |
-| JSONL audit log | `/var/log/wazuh-project03-quarantine.log` |
-| Deployed owner/mode | `root:root`, `0750` |
-| Quarantine directory owner/mode | `root:root`, `0700` |
-| Audit log owner/mode | `root:root`, `0600` |
+| Quarantine root | `/var/lib/wazuh-project03/quarantine` |
+| Utility audit log | `/var/log/wazuh-project03-quarantine.log` |
+| Owner/mode | `root:root`, `0750` for the utility; protected root-owned storage |
 
-The implementation validates canonical paths, rejects symlinks, hardlinks, FIFOs/special files, outside-root inputs and traversal. Source and quarantine are on the same filesystem (ext4 `/dev/vda2` in the recorded lab), so quarantine uses an atomic rename. A manifest records original path, SHA256 and metadata. Restore refuses to overwrite an existing destination and verifies the restored file. ACL and user xattr preservation were tested on concrete lab examples.
+The utility accepts `init`, `quarantine` and `restore`. Quarantine accepts an optional expected SHA256; the expected digest is checked by the utility before the atomic move. It rejects paths outside the allowed root, traversal, symlinks, hardlinks and special files. It writes a manifest and a JSONL audit record. Restore refuses to overwrite an existing destination.
 
-The deployed and repository script SHA256 recorded on 2026-11-19:
+Recorded lab tests cover hash and metadata verification, inode preservation, ACL/xattr examples and restore. These results apply to the tested lab filesystem and examples; do not generalize them to every filesystem or xattr namespace.
 
-```text
-fc53c7f50ce330d2415ec91d43b7832da78ec06721ab1b27b499181b21a37a1b
-```
+See [Manual and automated response tools](scripts/response/README.md).
 
-**Security boundary:** this utility is for controlled lab files only. Do not point it at arbitrary production paths. Do not connect it to Active Response without a separate design, threat model and explicit validation project.
+## 8. Canary-scoped Active Response
 
-## 8. Tests and validation layers
+### Trigger and execution
 
-1. XML syntax and Manager analysis configuration validation.
-2. Live FIM alerts for rules `100030–100037` (documented by rule-specific evidence).
-3. Who-data attribution from actual alert records; do not infer absent fields.
-4. Manual quarantine tests 1–11: regular file, hash/inode/metadata, restore, ACL, xattr, outside path, traversal, symlink/hardlink, FIFO, overwrite protection and JSONL audit.
-5. Quarantine regression runner on `my-agent`.
-6. Manager-side FIM integration check on `my-server` using the exact test ID.
+Only rule `100038` is connected to the dedicated command:
 
-`wazuh-logtest` validates rule matching only. It does not prove live event forwarding, Who-data, file movement, restore or firewall behavior.
+| Setting | Value |
+|---|---|
+| Command | `p03-auto-quarantine-canary` |
+| Executable | `p03-auto-quarantine-canary.py` |
+| Execution location | `local` — Agent that generated the alert |
+| Trigger rule | `100038` only |
+| Timeout allowed | `no` |
+| Protocol | Wazuh 4.x, stateless `add` |
 
-See `tests/README.md`, `tests/regression/README.md` and `reports/test-results.md`.
+The adapter is stored in the repository at `scripts/response/p03-auto-quarantine-canary.py` and is deployed on Agent 001 under `/var/ossec/active-response/bin/`. It invokes the existing quarantine utility with an argument array; alert data is not interpolated into a shell command.
 
-## 9. Evidence
+The adapter requires:
+- protocol version 1 and command `add`;
+- rule `100038`, level 12 and Agent ID `001`;
+- syscheck event `added`;
+- a valid alert ID and SHA256;
+- a canonical direct-child canary path and matching filename;
+- the first-line marker `P03_AUTO_QUARANTINE_CANARY`;
+- a current file hash matching the alert;
+- no symlink, hardlink, special file or replay of the same alert ID.
 
-The root of `evidence/` contains the eight rule screenshots (`100030–100037`). `evidence/alerts/` stores sanitized alert extracts, `evidence/whodata/` stores Who-data extracts, and `evidence/quarantine/` stores test reports, audit records and the six quarantine screenshots.
+It uses a root-owned audit log, protected state directory and runtime lock. See [the adapter design](architecture/active-response-plan.md).
 
-The local project inventory contains all six quarantine screenshots (`quarantine-01` through `quarantine-06`). The PNG files must be opened and visually reviewed before publication.
+### Recovery model
 
-See `evidence/README.md` for exact acceptance criteria.
+The response is a one-time quarantine action. `timeout_allowed=no` is intentional. Wazuh does not invoke an automatic `delete` to restore the file. An administrator reviews the quarantine item and explicitly runs the utility's `restore` operation. The restore is separately audited and must verify the original file hash and metadata.
 
-## 10. Current status and known limitations
+This is not automatic rollback and must not be described as such.
 
-- Live rules `100030–100037`: historically validated; per-rule evidence is present in the local project tree according to the operator.
-- Quarantine manual tests 1–11: reported PASS; the final independent Python xattr test also returned `FINAL_STATUS=PASS`.
-- Negative runner `p03-stage3-negative-20261119T183501Z-3886`: `PASS=10`, `FAIL=0` for assertions covering tests 6–11.
-- Historical broad regression `p03-regression-20261117T183221Z-4501`: `PASS=16`, `SKIP=1`, `FAIL=0`; the skip was xattr because `setfattr/getfattr` were unavailable in that version of the runner. This is historical, not the result of the corrected runner.
-- A corrected repeatable runner must be executed after the manifest-v2 and Python xattr corrections in this package.
-- One malformed/NUL-containing record was historically skipped by the Manager checker; the original `alerts.json` was not modified.
-- No dedicated fault-injection test for audit-log write failure has been performed.
-- No dedicated concurrency/race test has been performed.
-- The lab watch directory is writable by `aralrez` (`750`); simultaneous modification remains a risk.
+## 9. Validation summary
 
-**Project status remains IN PROGRESS** until the corrected regression and Manager integration checks are executed, all evidence is reviewed, documentation is reconciled with resulting artifacts and final Git review is complete.
+| Validation layer | Recorded result | Evidence boundary |
+|---|---|---|
+| Historical quarantine regression | 19 PASS, 0 SKIP, 0 FAIL (2026-11-20) | Manual quarantine utility suite |
+| Historical FIM negative integration | 14 base `100030` alerts; no high-severity `100031–100037` alerts for benign fixture operations | Specific test ID and report |
+| Adapter tests A01–A24 | PASS, executed twice (2026-12-19 report) | Unit tests; not standalone proof of execd invocation |
+| Utility tests Q01–Q06 | PASS (2026-12-19 report) | Expected hash, concurrency lock, atomic quarantine, manifest, restore and JSONL audit |
+| Live canary Active Response | PASS (2026-12-20, `execd-20261220-002`) | Manager alert `100038`, adapter audit, quarantined payload and manifest |
+| Restore | PASS (same run) | Original path, SHA256, device/inode, UID/GID, mode, size, mtime and ACL/xattr checks recorded |
 
-## 11. Related project
+The final live run is documented in [Active Response results — 2026-12-20](tests/active-response/RESULTS-20261220.md). The evidence package is under [adapter-execd-20261220-002](tests/active-response/evidence/adapter-execd-20261220-002/).
 
-[Project 00 — Wazuh Installation and Agent Deployment](../00-wazuh-installation-and-agent-deployment/README.md)
+The 2026-12-20 run produced a separate Manager rule `100030` deletion event when the file was moved into quarantine. This is a FIM side-effect event from the move, not a Wazuh Active Response `delete` command.
 
-<!-- P03_FINAL_VALIDATION_2026-11-20_START -->
-## Latest validation — 2026-11-20
+## 10. Known limitations and open acceptance items
 
-The latest quarantine regression completed with 19 PASS, 0 SKIP and 0 FAIL. The live negative FIM test produced 14 base-rule 100030 alerts and no high-severity 100031–100037 alerts for the benign watch fixture.
+- Automated quarantine is restricted to the inert canary naming/marker convention. It is not enabled for rules `100030–100037` or production-sensitive paths.
+- The accepted run uses stateless `add`; restore is manual and separately audited.
+- The 2026-12-20 package contains one successful live end-to-end canary cycle. It does not establish repeated-run reliability under load.
+- The retained test records do not establish all planned boundary cases R05–R08, fault/concurrency cases Q14–Q18, or the full cross-project Active Response preservation checks E01/E08/E09. These remain evidence gaps unless separately run and archived.
+- The package contains a trigger-block snapshot, not a full Manager `ossec.conf` export or complete before/after configuration diff.
+- The package's `active-response-audit-matches.log` is empty. The primary operation trace is the adapter JSONL audit record correlated by the same alert ID with the Manager alert and quarantine verification artifacts.
+- The Manager restore inventory records no separate FIM alert for the manual restore operation. The Agent-side restore verification is present.
+- Do not claim that a canary test validates safe automatic quarantine of arbitrary production files.
 
-See [the final validation report](reports/test-runs/p03-final-validation-20261120T092321Z.md) and [the machine-readable summary](reports/test-runs/p03-final-validation-20261120T092321Z.json).
+**Project status remains IN PROGRESS** until the remaining test/evidence gaps are either completed and retained or explicitly removed from the accepted scope through reviewed documentation.
 
-Project status remains **IN PROGRESS** pending final evidence review and selective Git publication.
-<!-- P03_FINAL_VALIDATION_2026-11-20_END -->
+## 11. Documentation and evidence
+
+- [Status and outstanding work](STATUS.md)
+- [Evidence register](evidence/README.md)
+- [Test strategy](tests/README.md)
+- [Active Response plan](architecture/active-response-plan.md)
+- [Active Response test matrix](tests/active-response/README.md)
+- [Active Response implementation runbook](tests/active-response/IMPLEMENTATION-RUNBOOK.md)
+- [Active Response results — 2026-12-20](tests/active-response/RESULTS-20261220.md)
+- [Manual and automated response tools](scripts/response/README.md)
+- [Historical results — 2026-12-19](tests/active-response/RESULTS-20261219.md)
+- [Project 00 — Wazuh Installation and Agent Deployment](../00-wazuh-installation-and-agent-deployment/README.md)

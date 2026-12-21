@@ -1,78 +1,90 @@
 # Project 03 — Evidence Register
 
-**Scenario:** File Integrity Monitoring, Who-data and Manual Quarantine  
-**Environment:** Wazuh 4.14.10-1; `my-agent` / Agent ID `001`; `my-server`  
-**Evidence baseline:** 2026-11-19
+**Register updated:** 2026-12-21  
+**Scenario:** FIM, Who-data, System Tampering and Controlled Quarantine  
+**Environment:** Wazuh 4.14.10-1; Manager `my-server`; Agent `my-agent` / ID `001`.
 
 ## Evidence policy
 
-Keep only evidence from the lab, with timestamps and source run IDs wherever available. Never commit `client.keys`, passwords, private keys, secrets or unredacted credentials. Screenshots and raw logs are separate evidence types. A filename alone does not prove that an image contains the expected alert; visually review the PNG before marking it accepted.
+Keep evidence tied to a test ID and timestamp. Distinguish source logs, Manager alerts, adapter audit records, utility manifests, screenshots and operator summaries. A file's presence does not prove that its contents have been independently reviewed. Never commit `client.keys`, passwords, private keys, API tokens or other secrets.
 
-## Rule screenshots
+The 2026-12-20 canary Active Response evidence is stored under:
 
-| File | Required content | Local inventory status |
+`tests/active-response/evidence/adapter-execd-20261220-002/final-closeout-20261220/`
+
+That `final-closeout-20261220` directory is the preferred evidence package for the accepted live canary run. The sibling `agent/` and `manager/` directories are retained earlier captures from the same test ID.
+
+## 1. Existing FIM rule evidence
+
+The root of `evidence/` contains the rule screenshots for `100030–100037`. The PNGs are historical evidence; inspect each image before using it as external portfolio proof.
+
+| Rule | Evidence | Interpretation |
 |---|---|---|
-| `100030-fim-baseline-manager.png` | Manager alert, Agent 001, lab path, rule 100030 level 5 | Present per operator inventory; review before release |
-| `100031_ssh_config_change.png` | SSH configuration change, rule 100031 level 10 | Present per operator inventory; review before release |
-| `100032-authorized-keys-change-agent.png` | `authorized_keys` alert, rule 100032 level 12; Who-data if present; no key contents | Present per operator inventory; review before release |
-| `100033_cron_persistence.png` | Cron change, rule 100033 level 12 | Present per operator inventory; review before release |
-| `100034-sensitive-change-correlation.png` | Actual Manager alert 100034 level 14, correlation identity/window | Present per operator inventory; ensure it is a real alert, not `wazuh-logtest` |
-| `100035_systemd_change.png` | Systemd change, rule 100035 level 12 | Present per operator inventory; review before release |
-| `100036_critical_file_deletion.png` | Rule 100036 level 13; note isolated test | Present per operator inventory; review before release |
-| `100037_permissions_change.png` | Rule 100037 level 12; note isolated test | Present per operator inventory; review before release |
+| `100030` | `100030-fim-baseline-manager.png` | General FIM event |
+| `100031` | `100031_ssh_config_change.png` | Sensitive authentication/configuration change |
+| `100032` | `100032-authorized-keys-change-agent.png` | SSH authorized-keys change |
+| `100033` | `100033_cron_persistence.png` | Cron persistence change |
+| `100034` | `100034-sensitive-change-correlation.png` | Sensitive-change correlation; confirm it is a real alert |
+| `100035` | `100035_systemd_change.png` | Systemd persistence change |
+| `100036` | `100036_critical_file_deletion.png` | Critical-file deletion; isolated test |
+| `100037` | `100037_permissions_change.png` | Permission/ownership change; isolated test |
 
-## Manual quarantine screenshots
+Historical raw evidence and quarantine utility evidence are indexed in `alerts/`, `whodata/`, `quarantine/` and `../reports/test-runs/`.
 
-Store these PNGs in `evidence/quarantine/`.
+## 2. Manual quarantine evidence
 
-| File | Required content | Status in latest handoff |
+The utility evidence in `evidence/quarantine/` includes the quarantine/restore audit extracts and screenshots `quarantine-01` through `quarantine-06`. The 2026-11-20 accepted regression report records 19 PASS, 0 SKIP and 0 FAIL. Earlier reports and the 2026-11-19 negative test remain historical snapshots; do not combine their counts as if they were one execution.
+
+## 3. Canary Active Response evidence — test `execd-20261220-002`
+
+| Evidence ID | Path under `final-closeout-20261220/` | What it establishes |
 |---|---|---|
-| `quarantine-01-file-isolated.png` | Quarantine PASS, item path, source absent, matching SHA256 | Captured by operator |
-| `quarantine-02-file-restored.png` | Restore PASS, restored file, identical SHA256, item removed | Captured by operator |
-| `quarantine-03-hash-metadata-verification.png` | SHA256, device/inode, UID/GID, mode, size before/after | Captured by operator |
-| `quarantine-04-path-restrictions.png` | Outside-root and traversal refusals; fixture unchanged | Captured by operator |
-| `quarantine-05-symlink-and-overwrite-protection.png` | Symlink/hardlink refused; restore conflict refused; blocker unchanged; restore after blocker removal | **Pending screenshot** |
-| `quarantine-06-audit-log.png` | Exactly one quarantine and one restore JSONL record for the same run/path/hash | **Pending screenshot** |
+| P03-AR-01 | `manager-live/alert-100038.jsonl` | Manager alert for rule 100038, level 12, Agent 001, canary CREATE and alert ID |
+| P03-AR-02 | `agent-live/adapter-audit.jsonl` | Adapter accepted and quarantined the same alert ID |
+| P03-AR-03 | `agent-live/live-verification.json` | Source absent; quarantine item, payload SHA256 and manifest version verified |
+| P03-AR-04 | `agent-live/quarantine-manifest.json` | Original path, SHA256 and metadata recorded in manifest version 2 |
+| P03-AR-05 | `agent-live/payload.snapshot`, `payload-sha256.txt` | Retained payload and its digest |
+| P03-AR-06 | `manager-live/alert-delete-100030.jsonl` | FIM delete event caused by moving the canary into quarantine; not an AR delete command |
+| P03-AR-07 | `agent-restore/restore-verification.json` | Restored path, SHA256, device/inode, owner/group, mode, size, mtime and ACL/xattr checks |
+| P03-AR-08 | `agent-restore/restore-utility-audit.log` | Separate utility restore audit record |
+| P03-AR-09 | `manager-restore/p03-trigger-block.xml` | Captured command/trigger block for rule 100038 only |
+| P03-AR-10 | `manager-restore/capture-summary.json` | Manager-side inventory summary and restore-alert limitation |
 
-Capture scripts are `scripts/evidence/capture-quarantine-05.sh` and `scripts/evidence/capture-quarantine-06.sh`. Run only on `my-agent` as root. Copy the resulting screenshots into this directory.
+Key identifiers:
+- Test ID: `execd-20261220-002`
+- Manager alert ID: `1797804859.724963`
+- Canary: `/opt/wazuh-fim-lab/watch/p03-ar-canary-execd-20261220-002.txt`
+- SHA256: `fe9c2e61205b7a48c5f6562f06af9ff2f84c0abb02b575df292e5f1684a247c4`
+- Quarantine item: `/var/lib/wazuh-project03/quarantine/item.goiqpa0z`
 
-## Raw evidence files
+### Checksum manifests
 
-| Location | Content |
-|---|---|
-| `alerts/` | Sanitized Manager alert extracts, including the real rule ID and original TEST_ID |
-| `whodata/` | Who-data extracts; retain only fields actually present |
-| `quarantine/` | Quarantine test reports, JSONL audit and quarantine screenshots |
-| `../reports/test-runs/` | Regression console reports and summary JSON |
+The following manifests are committed alongside the evidence:
+- `agent/SHA256SUMS`
+- `manager/SHA256SUMS`
+- `final-closeout-20261220/agent-live/SHA256SUMS`
+- `final-closeout-20261220/agent-restore/SHA256SUMS`
+- `final-closeout-20261220/manager-live/SHA256SUMS`
+- `final-closeout-20261220/manager-restore/SHA256SUMS`
 
-Existing records to preserve include:
+Run `sha256sum -c SHA256SUMS` from the directory containing each manifest to verify its listed files. The manifests are evidence metadata; this documentation update does not recompute or modify their contents.
 
-- `alerts/p03-regression-20261117T183221Z-4501-fim-alerts.jsonl`
-- `whodata/p03-regression-20261117T183221Z-4501-whodata.jsonl`
-- `quarantine/p03-regression-20261117T183221Z-4501-quarantine-audit.jsonl`
-- `quarantine/p03-stage3-quarantine-audit.jsonl`
+## 4. Evidence limitations
 
-The `p03-stage3` audit extract contains two `quarantine` and two `restore` records across the negative runner and the independent xattr test. Its SHA256 in the Fedora checkout was `8edeca61cec0855d05b8992daf5f1061cb5359167d7a77b3e7cc1ea3673bad6f`.
+- `agent-live/active-response-audit-matches.log` is empty. Do not cite it as a positive Active Response log extract. The primary operation trace is `adapter-audit.jsonl`, correlated to the Manager alert ID and the quarantine verification.
+- `manager-restore/capture-summary.json` records that no separate restore FIM alert was present in the Manager alert inventory at collection time. Agent-side restore verification and the utility restore audit are present.
+- `manager-restore/p03-trigger-block.xml` is the captured trigger block, not a full `ossec.conf` export or a complete before/after Manager configuration diff.
+- The evidence package represents one live canary quarantine/restore cycle. It does not prove repeated-run reliability or every planned fault-injection/boundary test.
+- A FIM deletion alert created by the quarantine move is not evidence that Active Response received or processed a `delete` command.
 
-## Acceptance criteria
+## 5. Acceptance checklist for future evidence
 
-1. PNG opens and shows the actual run output.
-2. Agent, rule ID or script operation and relevant path are readable.
-3. Hashes match where integrity is claimed.
-4. For rule 100034, the image shows a real `100034` level 14 Manager alert.
-5. For Who-data, do not confuse `login_user.id` with effective `audit.user.id`.
-6. For quarantine, show the actual command result, payload/source state and audit record.
-7. Never label a synthetic `wazuh-logtest` event as live FIM or Active Response evidence.
-
-<!-- P03_FINAL_VALIDATION_2026-11-20_START -->
-## Latest evidence index — 2026-11-20
-
-- Quarantine regression: `../reports/test-runs/p03-quarantine-regression-20261120T091758Z-5499-regression.log`
-- Quarantine summary: `../reports/test-runs/p03-quarantine-regression-20261120T091758Z-5499-summary.json`
-- Quarantine audit: `quarantine/p03-quarantine-regression-20261120T091758Z-5499-quarantine-audit.jsonl`
-- Live FIM alerts: `alerts/p03-quarantine-regression-20261120T091758Z-5499-fim-alerts.jsonl`
-- Historical rule alert export: `alerts/p03-rule-history-20261120T092321Z.jsonl`
-- Screenshot inventory: `../reports/test-runs/p03-screenshot-inventory-20261120T092321Z.json`
-
-The final validation report lists each expected screenshot and records whether the PNG file was present and valid.
-<!-- P03_FINAL_VALIDATION_2026-11-20_END -->
+1. Preserve the unique test ID and UTC timestamps.
+2. Keep Agent source evidence and Manager alert evidence separate.
+3. Correlate Manager alert ID with adapter audit record and quarantine item.
+4. Verify alert SHA256, payload SHA256 and manifest SHA256 fields agree.
+5. Verify source absence after quarantine and restored path after restore.
+6. Verify metadata only for the attributes explicitly captured by the test.
+7. Keep positive, negative, boundary, fault-injection and regression evidence separately labelled.
+8. Do not label `wazuh-logtest` or unit-test output as live Active Response evidence.
+9. Do not claim the full Manager configuration was reviewed when only a trigger-block snapshot exists.
